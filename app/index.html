@@ -1,0 +1,1826 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>材料出入库 · 本地发票填表</title>
+<style>
+/* WORKSPACE_CSS */
+/* PORTAL_CSS */
+#excelDialog{width:min(1120px,96vw);max-height:92dvh;overflow:auto}
+#excelDialog[open]{display:flex;flex-direction:column;gap:12px}
+#excelDialog p{color:var(--sub);margin:0;line-height:1.65}
+#excelDialog .bar{gap:8px;flex-wrap:wrap}
+#excelPath,#excelStatus{overflow-wrap:anywhere}
+#excelTable{overflow:auto;min-height:125px}
+#excelTable table{min-width:820px;table-layout:auto}
+#excelTable td{text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px;max-width:230px}
+#excelTable td:last-child{width:45%;max-width:450px}
+#excelTable select{width:100%;margin-top:5px;max-width:100%}
+#excelTable th{position:sticky;top:0;background:#edf2ff}
+#excelHome{margin-left:auto}
+@media(max-width:660px){#historyDialog>.bar{flex-wrap:wrap}#excelDialog[open]{display:block}#excelDialog>*{margin-bottom:10px}}
+</style>
+<body data-screen="home">
+<header>
+<div class="brand"><svg width="29" height="31" viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 3h22v26l-5-3-6 3-6-3-5 3V3ZM9 9h12M9 14h12m-12 5h7"/></svg>
+<h1>课题组报销</h1></div>
+<button id="menu" aria-controls="sidebar" aria-expanded="false">发票列表</button>
+<button class="quiet" data-view="home">工作台</button><button class="quiet" data-view="materials">材料出入库</button><button class="quiet" data-view="claims">报销单登记</button>
+<button class="quiet" id="historyBtn">发票管理</button>
+<button id="guideBtn" class="quiet" data-guide>报销指南</button>
+<button id="schoolBtn" class="quiet">学校配置</button>
+<button id="onboardingBtn" class="quiet">引导说明</button>
+<div class="spacer"></div>
+<small id="localNote">本机处理</small><span class="sumLabel">拟导出合计</span><strong id="sum">¥ 0.00</strong>
+<button id="settingsBtn">本批设置</button><button id="export" class="primary" disabled>体检与导出</button>
+</header>
+<div id="message" role="alert" hidden><span></span><button class="quiet">关闭</button></div>
+<div class="portal" id="homeView">
+<section class="portalInner">
+<div class="bar"><h2>报销工作台</h2><button id="excelHome">关联 Excel 清单</button></div><p>从常用业务开始，或继续处理最近的退单。</p>
+<div id="genericInitBanner" class="initBanner" hidden><span>当前尚未设置学校名称或标准购买方税号。请先完善学校配置或导入本校配置包（.zip）。</span><button id="openSchoolInit" class="primary" type="button">立即配置学校</button></div>
+<p class="red"><strong>发票录入后，请人工再次核实。</strong></p>
+<div class="launchGrid">
+<button data-view="materials"><span>01 <i>↗</i></span><strong>材料出入库</strong><small>识别发票 · 核对明细 · 导出 Word</small></button>
+<button data-view="claims"><span>02 <i>↗</i></span><strong>报销单登记</strong><small>导入校方预约单 · 关联台账 · 退单追踪</small></button>
+<button id="openLedger"><span>03 <i>↗</i></span><strong>发票管理</strong><small>查询发票 · 更新状态 · 删除与恢复</small></button>
+</div>
+<div id="homeStats"></div>
+<div class="homeLower"><article class="surface"><div class="bar"><h3>退回待处理</h3><div class="spacer"></div><button class="link" id="allReturns">全部退单　›</button></div><div id="returns"></div></article>
+<article class="surface guideTile"><h3>日常业务报销指南</h3><p id="guideTileText">江苏大学财务处　/　2025 年 3 月版</p><button data-guide>阅读指南　→</button></article></div>
+<footer class="homeFooter"><div class="sponsorTrigger"><a href="https://github.com/guoqingchcn/ujs-finance" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>开源项目地址：https://github.com/guoqingchcn/ujs-finance</a><div class="sponsorPop" role="tooltip"><img src="/sponsor.jpg" alt="微信赞赏码" width="168" height="168"><span>觉得有帮助？欢迎微信赞赏支持 ☕</span></div></div></footer>
+</section></div>
+<div class="portal" id="claimsView" hidden>
+<section class="portalInner">
+<h2>报销单登记与追踪</h2>
+<p>登记校方财务系统已生成的报销单（导入 PDF 或手动关联），仅用于本机台账进度同步与退单追踪；不会向学校系统提交，正式报销仍需在校方财务系统办理。</p>
+<article class="surface">
+<div class="claimTools"><button class="primary" id="pickClaim">导入校方报销单 PDF</button><button id="manualClaim">手动登记报销单</button><input id="claimFile" type="file" accept=".pdf" hidden><b id="claimTitle"></b><button id="quickLookClaim" hidden title="空格键快速翻页预览">快览原单</button><button id="showForm" hidden>对照原单</button></div>
+<p id="claimMessage" role="status"></p>
+<div id="claimEditor" hidden>
+<div id="claimFields" class="formGrid"></div>
+<div id="claimFilterBar" class="claimTools" hidden><input id="claimLedgerFilter" type="search" placeholder="筛选本机台账：票号、销售方、课题、经费号或状态" aria-label="筛选本机台账发票"><select id="claimStateFilter" aria-label="按状态筛选台账发票"><option value="">全部状态</option><option value="待整理">待整理</option><option value="待补材料">待补材料</option><option value="待提交">待提交</option><option value="已提交">已提交</option><option value="已退回">已退回</option></select><button id="claimOnlyUnclaimed" class="quiet" type="button" aria-pressed="false">仅看未关联单号</button></div>
+<div class="claimTools"><b id="matchStats"></b><div class="spacer"></div><label id="createLabel"><input type="checkbox" id="createClaim"> 为未匹配票号新建待补原票条目</label></div>
+<p id="matchWarning" class="warn"></p>
+<div class="matchTable"><table><thead><tr><th><input id="checkMatches" type="checkbox" aria-label="选择全部可更新发票"></th><th>发票号码</th><th>开票日期</th><th>价税合计</th><th>原单号 / 状态</th><th>匹配结果</th></tr></thead><tbody id="matchRows"></tbody></table></div>
+<div class="claimTools claimFoot"><b id="claimSelected"></b><div class="spacer"></div><button id="saveClaim" class="primary">确认更新台账</button></div>
+</div>
+</article>
+<article class="surface" id="claimList"><h3>已登记的报销单</h3><p>按报销单号汇总本机台账进度。可整单标记退回，也可选中部分发票更新状态；在学校系统重新提交后，导入最新单据 PDF 即可同步。</p><div id="claimsGrid"></div></article>
+</section></div>
+<dialog id="trashDialog"><div class="bar"><h2>回收站</h2><div class="spacer"></div><button id="closeTrash">关闭</button></div><p>删除后不再参与查重与统计。恢复会找回原录入次数、登记内容和状态记录。</p><div id="trashRows"></div></dialog>
+<div class="layout" id="materialsView" hidden>
+<button id="shade" aria-label="收起列表"></button>
+<aside id="sidebar">
+<div class="actions"><button class="primary" id="add">＋ PDF / 图片</button><button id="addDir">选文件夹</button></div>
+<button id="manualBtn" class="link">＋ 手动录入发票</button>
+<input id="files" type="file" accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp" multiple hidden><input id="folder" type="file" webkitdirectory multiple hidden>
+<input id="reference" type="file" accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp" hidden>
+
+<div class="filters">
+<button id="all">全部 <span id="count">0</span></button>
+<label><input id="filter" type="checkbox">待复核 <span id="pendingCount">0</span></label>
+<label class="red"><input id="redFilter" type="checkbox">标红 <span id="redCount">0</span></label>
+</div>
+<section id="importPanel" hidden aria-label="导入进度">
+<div id="importText"></div>
+<progress id="importMeter" value="0" max="1" aria-label="文件处理进度"></progress>
+<div id="importFile"></div>
+<div id="importActions"><button id="pauseImport" title="处理完当前文件后暂停">暂停</button><button id="skipImport" title="跳过当前文件，稍后可单独导入">跳过此份</button><button id="stopImport">停止</button></div>
+</section>
+<div id="list"></div>
+<button id="extraBtn" class="link" hidden></button>
+<div class="progress"><div class="bar"><b id="checkedCount"></b><div class="spacer"></div><small id="summary"></small></div><progress id="progress" value="0" max="1"></progress></div>
+</aside>
+<main>
+<section id="empty">
+<svg viewBox="0 0 210 145" fill="none" aria-hidden="true">
+<g transform="rotate(-10 100 75)" stroke="#8baae5" stroke-width="1.4"><rect x="24" y="22" width="135" height="94" rx="4" fill="#e1ebff"/><path d="M35 36h61M35 45h40"/></g>
+<rect x="45" y="28" width="144" height="96" rx="4" fill="white" stroke="#4165ad" stroke-width="1.6"/>
+<path d="M95 41h45M95 45h45" stroke="#b35437" stroke-width="2"/>
+<path d="M55 57h124v54H55zM55 68h124M55 82h124M55 96h124M107 57v54M138 57v54" stroke="#86a2d0"/>
+<path d="M61 75h32m21 0h14m16 0h23M61 89h24m29 0h12m18 0h19" stroke="#2858cf" stroke-width="2"/>
+<circle cx="169" cy="108" r="20" fill="#2858cf"/><path d="m160 108 6 6 12-13" stroke="white" stroke-width="3"/>
+</svg>
+<h2>拖入发票或整个文件夹</h2>
+<button id="extraEmpty" class="link" hidden></button>
+<p>自动查找各级子文件夹中的 PDF、JPG、JFIF、PNG、WebP 和 BMP。压缩包请先解压。</p>
+<button class="primary" id="start">选择 PDF 或图片</button> <button id="startDir">选择文件夹</button> <button id="startManual">手动录入</button>
+<small>导入即在本机登记票号、日期、金额、单位与商品信息。可在报销台账登记附件和进度。<br>刷新清空本批编辑，已保存的台账保留。非普通材料导出时会加红加粗提示核对。</small>
+</section>
+
+<section id="detail" hidden>
+<div class="mobileTabs"><button id="viewTab">发票原件</button><button id="editTab">费用明细</button><button id="mobileTips">核对提示</button></div>
+<div class="paper">
+<div class="bar toolbar"><h2 id="title"></h2>
+<button id="prev" aria-label="上一页">‹</button><span id="page"></span><button id="next" aria-label="下一页">›</button>
+<button id="quickLookBtn" title="高清快速预览（按空格键）">快览</button><button id="zoom">放大原票</button><button id="remove" class="quiet">移除此票</button></div>
+<div id="preview"></div>
+<template id="noPaper"><div class="manualHelp"><h3>手动录入</h3>
+<p>可直接填写，或选择一份原票对照。</p>
+<button id="pickReference">选择图片或 PDF</button>
+<small>只在本批预览，不识别、不覆盖已填内容。</small></div></template>
+<div id="tipsBox">
+<div class="bar"><h3>核对提示</h3><span class="red" id="riskCount"></span><div class="spacer"></div><button class="link" id="expandTips">全部提示</button></div>
+<div id="tipsContent" tabindex="0">
+<div id="redAlert" role="alert" hidden><strong id="redHeading"></strong><ul id="reasons"></ul></div>
+
+<div id="alert" role="alert" hidden></div>
+<div id="missing"></div>
+<div id="nearby" class="warn"></div>
+<div class="guideBox" id="guideTips"></div>
+</div>
+</div>
+</div>
+<div class="editor">
+<div id="fields">
+<div class="bar sectionHead"><h2>费用明细</h2><small id="rowCount"></small><div class="spacer"></div><button id="undo" hidden>撤销删行</button><button id="newRow" class="link">＋ 补录一行</button></div>
+<div id="scanNote" hidden><span></span><button class="link" id="fixFields">定位待填项</button></div>
+<div id="fees" hidden></div>
+<div id="rows"></div>
+<div class="bar sectionHead"><h3>票面信息</h3><div class="spacer"></div><small id="dbState"></small></div>
+<div class="metadata">
+<label>发票号码<input id="invoiceNo" inputmode="numeric" maxlength="20" autocomplete="off"></label>
+<label>开票日期<input id="issueDate" type="date"></label>
+<label>购买方纳税人识别号<input id="buyerId" maxlength="24" autocomplete="off"></label>
+<label>销售方纳税人识别号<input id="sellerId" maxlength="24" autocomplete="off"></label>
+<label>购买方名称<input id="buyerName" maxlength="100" autocomplete="off"></label>
+<label>销售方名称<input id="sellerName" maxlength="150" autocomplete="off"></label>
+</div>
+
+<div id="workSummary"></div>
+</div>
+<div class="checkout">
+<div class="bar amounts"><label>价税合计 ¥ <input id="total" aria-label="票面价税合计（元）" inputmode="decimal"></label><b id="subtotal"></b></div>
+<label id="omitted" hidden><input type="checkbox" id="partial"> <span id="omitText"></span></label>
+<div id="status" role="status"></div>
+<div class="nav"><button id="workBtn" title="登记分类、附件和报销进度">报销登记</button>
+<button id="previousBill" title="上一张（Alt + ←）">上一张</button>
+<button id="confirm" class="primary" title="确认并继续（Ctrl + Enter）">确认并继续</button>
+<button id="nextBill" title="下一张（Alt + →）">下一张</button></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<dialog id="extraDialog">
+<div class="bar"><h2>附件与未识别页</h2><div class="spacer"></div><button id="closeExtras">关闭</button></div>
+<p>这些页面暂未登记票号或计入材料金额。若包含发票，可转为发票后对照原页补录。</p>
+<div id="extraList"></div>
+</dialog>
+<dialog id="schoolDialog">
+<div class="bar"><h2>学校配置</h2><small>保存于本机，适用于本校所有批次</small></div>
+<div class="pane">
+<div class="settings">
+<label>学校名称<input id="schoolNameInput" maxlength="30" autocomplete="off" placeholder="如：东南大学"></label>
+<label>标准购买方税号<input id="expected" maxlength="20" autocomplete="off" disabled></label>
+<label>购买方抬头别名（逗号分隔）<input id="buyerAliasesInput" maxlength="300" autocomplete="off" placeholder="兼容简称或二级单位抬头"></label>
+<label>财务处官网链接<input id="guideUrlInput" type="url" maxlength="500" autocomplete="off" placeholder="https://...（可选）"></label>
+<label>科研经费号前缀（逗号分隔）<input id="researchFundPrefixesInput" maxlength="200" autocomplete="off" placeholder="留空不按前缀自动判定"></label>
+<label>受限经费号前缀（逗号分隔）<input id="centralFundPrefixesInput" maxlength="200" autocomplete="off" placeholder="如中央财政专项前缀，留空不判定"></label>
+<label>结算起点（元）<input id="schoolThreshold" type="number" min="0" max="1000000" step="0.01"></label>
+<label>发票期限（月）<input id="invoiceDeadlineMonths" type="number" min="0" max="24"></label>
+<label>活动期限（月）<input id="eventDeadlineMonths" type="number" min="0" max="24"></label>
+<label>差旅最长期限（月）<input id="travelHardDeadlineMonths" type="number" min="0" max="24"></label>
+<label>直接采购审批（元）<input id="directApprovalFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>采购合同（元）<input id="contractFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>科研采购合同（元）<input id="researchContractFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>科研强制合同（元）<input id="researchMandatoryContractFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>设备合同（元）<input id="instrumentContractFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>纵向审批（元）<input id="researchApprovalFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>横向劳务审批（元）<input id="horizontalLaborApprovalFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>租车合同（元）<input id="rentalContractFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>接待审批（元）<input id="businessReceptionApprovalFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>软件资产（元）<input id="softwareAssetFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>家具资产（元）<input id="furnitureAssetFen" type="number" min="0" max="1000000" step="0.01"></label>
+<label>加班餐（元/人）<input id="overtimeMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>公务接待（元/人）<input id="officialMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>同城公务（元/人）<input id="localOfficialMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>业务接待（元/人）<input id="businessMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>同城业务（元/人）<input id="localBusinessMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>工作简餐（元/人）<input id="simpleMealFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>会议综合标准（元/人天）<input id="meetingDayFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>会议住宿扣减（元/人天）<input id="meetingLodgingDeductionFen" type="number" min="0" max="10000" step="0.01"></label>
+<label>会议伙食扣减（元/人天）<input id="meetingMealDeductionFen" type="number" min="0" max="10000" step="0.01"></label>
+<label><input type="checkbox" id="chemicalWarning"> 化学或化工项目红警</label>
+<label><input type="checkbox" id="builtinRules"> 启用内置江苏大学报销细则</label>
+</div>
+<details id="requiredDocsBox" class="subBox">
+<summary>按费用分类自定义附件清单（requiredDocs）</summary>
+<div class="workBar reqDocEditor"><select id="reqDocKind" aria-label="选择费用分类"></select><input id="reqDocItems" placeholder="输入附件名称，多个用逗号或顿号分隔，如：采购申请单、验收单"><button id="addReqDoc" type="button">添加 / 更新</button></div>
+<div id="reqDocList"></div>
+</details>
+<details id="agentPromptBox" class="subBox">
+<summary>用自己的 AI Agent 整理本校报销规则并生成配置包（复制提示词）</summary>
+<small>将下方提示词粘贴到你常用的 AI Agent（如 Codex / Claude / Cursor / ChatGPT / Kimi / DeepSeek 等），把本校指南 PDF、任意发票或出入库表一并交由它整理，即可自动输出可直接导入的 `.zip` 配置包，并列出“需要哪些材料”及“还差哪些信息”。缺少部分文件或规则字段不会导致程序无法运行，后续可随时补充。</small>
+<div class="workBar"><button id="copyAgentPrompt" class="primary" type="button">一键复制提示词</button><small id="copyPromptState" role="status"></small></div>
+<textarea id="agentPromptText" rows="10" readonly aria-label="AI Agent 学校配置包生成提示词"></textarea>
+</details>
+<div class="workBar"><button id="suggestRules">从本校指南提取规则建议</button><small id="ruleSuggestState"></small></div>
+<div class="workBar"><button id="exportSchool">导出学校配置包</button><button id="importSchool">导入学校配置包</button><button id="copyAgentPromptQuick" type="button">复制 AI 生成配置包提示词</button><input id="schoolBundleFile" type="file" accept=".zip" hidden></div>
+<div class="workBar"><button id="pickGuide">上传本校报销指南 PDF</button><input id="guideFile" type="file" accept="application/pdf,.pdf" hidden><small id="guideState"></small><button id="guideReset" class="quiet" hidden>恢复内置指南</button></div>
+<div class="workBar"><button id="pickToc" type="button">上传指南目录 toc.json</button><input id="tocFile" type="file" accept=".json,application/json" hidden><small id="tocState"></small><button id="tocReset" class="quiet" type="button" hidden>清除目录</button></div>
+<div class="workBar"><button id="pickSchoolTemplate">上传本校出入库单模板</button><button id="downloadGenericTemplate" type="button">下载通用空白模板（.docx）</button><input id="schoolTemplateFile" type="file" accept=".docx" hidden><small id="schoolTemplateState"></small><button id="schoolTemplateReset" class="quiet" hidden>恢复内置模板</button></div>
+<small>学校名称与抬头别名用于单据标题和购买方抬头核对。金额或期限填 0 表示关闭该项提示。上传的指南、目录与模板保存在本机“docs/school-config”，可通过配置包（.zip）一键分享给同校课题组。</small>
+</div>
+<div class="workBar"><span id="schoolNote" role="status"></span><div class="spacer"></div><button id="saveSchool" hidden>保存学校配置</button><button id="saveBuyer" hidden>保存税号</button><button class="primary" id="doneSchool">完成</button></div>
+</dialog>
+<dialog id="settingsDialog">
+<div class="bar"><h2>本批设置</h2><small>课题、日期和报销条件仅用于当前批次</small></div>
+<div class="pane">
+<h3>出入库单</h3>
+<div class="settings">
+<label>课题名称 <input id="project" placeholder="可留空，填入单据表头" maxlength="100"></label>
+<label>课题开始日期<input type="date" id="startDay"></label>
+<label>课题结束日期<input type="date" id="endDay"></label>
+<label>入库日期<input type="date" id="dateIn"></label>
+<label>出库日期<input type="date" id="dateOut"></label>
+</div>
+<div class="workBar"><button id="choose">江苏大学原版模板 · 更换</button><input id="template" type="file" accept=".docx" hidden>
+<button id="reset" class="quiet" hidden>恢复内置模板</button>
+</div>
+<div class="bar"><h3>报销条件</h3><div class="spacer"></div><button class="link" id="resetBatch">清空本批条件</button></div>
+<div id="batchFields"></div>
+<small id="settingsSchoolNote">逐票登记的内容优先。指南依据江苏大学财务处 2025 年 3 月版，引用页脚页码。入库默认全部领用，出库库存为零。</small>
+</div>
+<div class="workBar"><span id="settingsNote" role="status"></span><div class="spacer"></div><button class="primary" id="doneSettings">完成</button></div>
+</dialog>
+<dialog id="tipsDialog"><div class="bar"><h2>核对提示</h2><div class="spacer"></div><button class="link" data-guide>报销指南</button><button id="closeTips">关闭</button></div></dialog>
+<dialog id="excelDialog">
+<div class="bar"><h2>Excel 清单关联</h2><div class="spacer"></div><button id="excelRefresh">刷新</button><button id="excelClose">关闭</button></div>
+<b id="excelPath"></b>
+<div class="bar"><button id="excelPick">选择 .xlsx / .xlsm 清单</button><button id="excelCreateBlank" type="button">生成空白通用报销清单（.xlsx）</button><button id="excelEditMap" type="button" hidden>调整列映射</button><button class="primary" id="excelEnable" hidden>启用并同步</button><button id="excelSync" class="primary" hidden>立即同步</button><button id="excelOff" hidden>断开关联</button><span id="excelStatus" role="status"></span></div>
+<section id="excelMappingBox" class="subBox" hidden>
+<div class="bar"><strong>通用工作表列映射设置</strong><div class="spacer"></div><button id="excelApplyMap" class="primary" type="button">保存列映射并预览</button></div>
+<div class="settings" style="margin-top:8px">
+<label>明细工作表<select id="excelMapSheet"></select></label>
+<label>表头所在行号<input id="excelMapHeaderRow" type="number" min="1" max="50" value="1"></label>
+</div>
+<div id="excelMapCols" class="settings" style="margin-top:8px"></div>
+<small>原版“课题组账目明细（第 5 行表头）”自动免配置识别；其他任意 .xlsx / .xlsm 表格只需确认工作表、表头行及金额/备注列即可关联。</small>
+</section>
+<p>先在明细表中录入支出，状态列默认“发票未收入”。保存并关闭 Excel 后导入发票，配对成功显示“发票已申报”。该状态仅表示本机已收票并配对，不代表财务审批通过。</p>
+<p>优先按备注中的完整票号和金额匹配。无票号时核对金额、项目和备注，无法唯一确定时请在下方选票并保存。每张票仅配一笔支出，不新增支出。支持 .xlsx 与 .xlsm（保留宏不执行）。写入前自动备份。</p>
+<div class="bar"><b id="excelSummary"></b><div class="spacer"></div><button class="primary" id="excelSave" hidden>保存配对</button></div>
+<div id="excelTable" hidden><table><thead><tr><th>行</th><th>日期</th><th>支出（元）</th><th>人员 · 项目 · 备注</th><th>发票状态</th><th>发票号码 · 日期 · 销售方 · 项目</th></tr></thead><tbody id="excelRows"></tbody></table></div>
+</dialog>
+<dialog id="historyDialog">
+<div class="bar"><h2>发票管理</h2><div class="spacer"></div><button id="exportLedgerXlsx" type="button">导出 Excel</button><button id="exportLedgerCsv" type="button">导出 CSV</button><button id="excelLedger">Excel 清单</button><button id="ledgerForm">报销单登记</button><button id="openTrash">回收站</button><button id="closeHistory">关闭</button></div>
+<p id="stats"></p>
+<div class="workBar"><input id="searchNo" placeholder="票号、项目名称、销售方、人员、课题、经费或报销单号" type="search" size="40" aria-label="查询台账"><select id="kindFilter" aria-label="发票分类"><option value="">全部分类</option></select><select id="stateFilter" aria-label="报销状态"><option value="">全部状态</option></select><input type="month" id="monthFilter" aria-label="开票月份"><b id="ledgerSum"></b></div>
+<div class="workBar" id="historyBatchBar"><b id="historySelectedInfo">未选中条目（勾选左侧复选框可批量操作）</b><strong id="historyBatchWarn" class="batchWarn" hidden></strong><div class="spacer"></div><button id="historyBatchWord" class="primary" type="button" disabled>批量导出出入库单</button><button id="historyBatchDelete" class="red" type="button" disabled>批量删除</button></div>
+<div class="history-scroll"><table><thead><tr><th class="historyCheckCol"><input type="checkbox" id="historyCheckAll" aria-label="全选当前筛选发票"></th><th>发票号码</th><th>项目名称</th><th>价税合计</th><th>该销售方当日合计</th><th>录入次数</th><th>状态与编辑</th><th>分类</th><th>课题</th><th>最近录入</th><th class="pinActions">操作</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+<small>按发票号码统计录入次数。移出本批仍保留导入记录。选中行后按空格键可快速预览已归档原件（PDF/图片）。修改本次票号会更正对应记录，不新增次数。</small>
+</dialog>
+<dialog id="batchWordDialog" aria-labelledby="batchWordTitle">
+<div class="bar"><h2 id="batchWordTitle">批量导出出入库单提醒</h2><div class="spacer"></div><button id="batchWordCancel" type="button">取消</button></div>
+<p id="batchWordLead"></p>
+<div id="batchWordWarnBox" class="batchWarnBox" hidden></div>
+<div id="batchWordSkipBox" class="subBox" hidden></div>
+<div class="workBar"><div class="spacer"></div><button id="batchWordCancel2" type="button">返回检查</button><button id="batchWordConfirm" class="primary" type="button">确认并继续导出</button></div>
+</dialog>
+<dialog id="workDialog">
+<div class="bar"><h2>报销登记</h2><div class="spacer"></div><button class="link" id="workImport">导入申请单</button><button class="link" data-guide>报销指南</button><button id="cancelWork">取消</button></div>
+
+<p id="workNo"></p>
+<div class="workPanes">
+<div class="pane">
+<h3>费用分类</h3><div id="workKinds"></div>
+<small>保存后会记住你改过的分类，下次导入同品名、同型号的商品时自动套用。手工补录行只适用于本票。</small>
+<h3>报销条件</h3>
+<small>单笔业务金额用于采购和审批，未填时暂按票面估算。单笔支付金额请按实际付款填写，不按同日合计推定。未知项可留空。</small>
+<div id="guideFields"></div>
+<div id="draftGuide" class="guideBox" role="status"></div>
+
+</div>
+<div class="pane">
+<h3>报销进度与处理意见</h3><div id="workFields"></div>
+
+<details id="changeBox"><summary>状态变更记录</summary><div id="changes"></div></details>
+<h3>手续与附件核对</h3>
+<small>按分类列出建议材料。纸质或另存的凭证可直接勾选。选文件会登记文件名，不复制原件，不校验内容。</small>
+<div id="workDocs"></div>
+
+</div>
+</div>
+<div class="workBar"><span id="workError" class="red" role="alert"></span><div class="spacer"></div><button class="primary" id="saveWork">保存到本机台账</button></div>
+</dialog>
+<dialog id="auditDialog">
+<div class="bar"><h2>报销前体检</h2><div class="spacer"></div><button class="link" data-guide>报销指南</button><button id="closeAudit">返回核对</button></div>
+<div id="auditStats" class="auditInfo"></div>
+<div id="auditNonMatWarn" class="batchWarnBox" hidden></div>
+<div class="bar"><select id="auditFilter" aria-label="筛选体检结果"><option value="">全部发票</option><option>待复核</option><option>标红</option><option>指南标红</option><option>临期或超期</option><option>缺附件</option><option>不导出</option></select><small>点击返回核对，选中后按空格可快览原票。指南提示按当前学校配置生成，课题组提醒单独标注。</small></div>
+<div id="auditRows"></div>
+<div class="workBar"><span id="auditStatus"></span><div class="spacer"></div><button id="download" class="primary">导出材料 Word</button></div>
+<small>附件提示供报销前核对。可先生成出入库单补齐附件，导出不会改变报销状态。</small>
+</dialog>
+<dialog id="guideReader" aria-labelledby="readerTitle">
+<div class="bar">
+<h2 id="readerTitle">日常业务报销指南</h2><small id="readerSubtitle">江苏大学财务处 · 2025 年 3 月版</small>
+<div class="spacer"></div>
+<a id="guideSite" href="https://cwc.ujs.edu.cn/content.jsp?urltype=news.NewsContentUrl&amp;wbtreeid=1094&amp;wbnewsid=6469" target="_blank" rel="noopener noreferrer">官网</a>
+<a href="/guide.pdf" target="_blank" rel="noopener noreferrer" id="guidePdf">原版 PDF</a>
+<button id="closeGuide" autofocus>关闭</button>
+</div>
+<div class="readerBody">
+<div id="readerIndex">
+<input type="search" id="guideSearch" aria-label="搜索指南全文" placeholder="搜索全文，如 购货清单">
+<div class="bar"><b id="indexLabel">章节目录</b><div class="spacer"></div><button class="link" id="resetSearch" hidden>返回目录</button></div>
+<nav id="guideResults" aria-label="指南目录和搜索结果"></nav>
+</div>
+<div class="readerMain">
+<div class="bar readerControls">
+<button id="toggleIndex" aria-controls="readerIndex" aria-expanded="false">目录 / 搜索</button>
+<button id="guidePrev" aria-label="指南上一页">‹</button>
+<select id="guidePage" aria-label="按指南印刷页码跳转"></select>
+<button id="guideNext" aria-label="指南下一页">›</button>
+<small id="guidePosition"></small>
+<div class="spacer"></div>
+<button id="guideFit">整页</button><button id="guideZoom">放大</button>
+</div>
+<div id="guideCanvas" tabindex="0" aria-label="指南原文"><div id="guideLoading" role="status"></div><div id="guideSheets"></div></div>
+</div>
+</div>
+</dialog>
+<dialog id="quickLookDialog" aria-labelledby="qlTitle">
+<div class="qlBar">
+<div class="qlHead"><span id="qlTitle">快速预览</span><div id="qlMeta"></div></div>
+<div class="qlGroup">
+<button id="qlPrevItem" aria-label="上一份文件" title="上一份（↑）">↑</button>
+<span id="qlCounter"></span>
+<button id="qlNextItem" aria-label="下一份文件" title="下一份（↓）">↓</button>
+</div>
+<div class="qlGroup" id="qlPageWrap" hidden>
+<button id="qlPrevPage" aria-label="上一页" title="上一页（←）">‹</button>
+<span id="qlPageInfo"></span>
+<button id="qlNextPage" aria-label="下一页" title="下一页（→）">›</button>
+</div>
+<div class="qlGroup">
+<button id="qlZoomOut" aria-label="缩小" title="缩小（-）">−</button>
+<button id="qlZoomReset" title="重置适应窗口（0）">100%</button>
+<button id="qlZoomIn" aria-label="放大" title="放大（+）">＋</button>
+</div>
+<button id="qlJump" hidden>转到核对</button>
+<button id="qlClose" aria-label="关闭预览" title="关闭（空格 / Esc）">×</button>
+</div>
+<div id="qlStage"><div id="qlMsg" role="status"></div><img id="qlImg" alt="" hidden></div>
+<div class="qlFoot">
+<span><kbd>空格</kbd> / <kbd>Esc</kbd> 关闭 · <kbd>↑</kbd><kbd>↓</kbd> 切换文件 · <kbd>←</kbd><kbd>→</kbd> 翻页 · 滚轮缩放 · 拖拽平移 · 双击放大</span>
+<span>离线本机渲染</span>
+</div>
+</dialog>
+<dialog id="onboardingDialog" aria-labelledby="obTitle">
+<div class="bar obTop">
+<span id="obBadge"></span>
+<div class="spacer"></div>
+<button id="obClose" class="quiet" title="关闭本次引导">稍后再看</button>
+</div>
+<h2 id="obTitle"></h2>
+<p id="obLead"></p>
+<div id="obBody"></div>
+<div id="obPrefBox" hidden>
+<strong>下次启动本工具时，是否继续自动弹出引导说明？</strong>
+<label class="obChoice"><input type="radio" name="obShowNext" id="obNextHide" value="false"><span><b>不再自动弹出</b><small>已熟悉流程，需要时点击顶部“引导说明”随时重新打开</small></span></label>
+<label class="obChoice"><input type="radio" name="obShowNext" id="obNextShow" value="true"><span><b>下次继续弹出</b><small>下次启动工具时仍自动显示本分步引导说明</small></span></label>
+</div>
+<div class="workBar obFoot">
+<div id="obDots" role="tablist" aria-label="引导步骤"></div>
+<span id="obNote" class="red" role="alert"></span>
+<div class="spacer"></div>
+<button id="obPrev">上一步</button>
+<button id="obNext" class="primary">下一步 →</button>
+</div>
+</dialog>
+<script>
+/* REVIEW_RULES */
+/* GUIDE_RULES */
+const $=id=>document.getElementById(id)
+const today=new Date()
+for(const id of ['dateIn','dateOut']) $(id).value=new Date(today-today.getTimezoneOffset()*60000).toISOString().slice(0,10)
+let bills=[], active=null, working=false, page=0, previewURL='', generation=0, exporting=false
+let records=[], standard='', dbReady=false, dbPending=0, dbSerial=Promise.resolve()
+let schoolInfo={name:'江苏大学',buyerAliases:[],guideUrl:'',edition:'ujs',guide:false,hasDefaultGuide:true,template:false,guideToc:null,rules:{thresholdFen:100000,chemicalWarning:true,builtinRules:true,researchFundPrefixes:[],centralFundPrefixes:[],requiredDocs:{}}}
+let draftRequiredDocs={}
+let nameSaves=Promise.resolve()
+const headerFields=['invoiceNo','issueDate','buyerId','sellerId','buyerName','sellerName']
+const empty=()=>({name:'',model:'',unit:'',qty:'',amount:''})
+const cents=s=>/^\d{1,10}(\.\d{1,2})?$/.test(s)?Math.round(Number(s)*100):0
+const yuan=n=>(n/100).toFixed(2)
+const feeTotal=b=>(b.fees||[]).reduce((s,r)=>s+cents(r.amount),0)
+const feeOnly=b=>b.ready&&!!b.fees?.length&&!b.rows.length
+function price(r){
+  if(!cents(r.amount)||!/^\d{1,10}(\.\d{1,8})?$/.test(r.qty)||!Number(r.qty))return '—'
+  const a=BigInt(cents(r.amount)), q=BigInt(r.qty.replace('.','')), d=10n**BigInt((r.qty.split('.')[1]||'').length)
+  for(let i=2;i<=6;i++){
+    const factor=d*10n**BigInt(i-2), v=(2n*a*factor+q)/(2n*q)
+    if((2n*v*q+factor)/(2n*factor)===a||i===6){
+      let s=v.toString().padStart(i+1,'0')
+      return s.slice(0,-i)+'.'+s.slice(-i)
+    }
+  }
+}
+function message(s=''){
+  if($('schoolDialog').open){$('schoolNote').textContent=s;return}
+  if($('settingsDialog').open){$('settingsNote').textContent=s;return}
+  $('message').querySelector('span').textContent=s
+  $('message').hidden=!s
+}
+async function post(path,body,signal){
+  const headers={'X-Local':'__TOKEN__'}
+  if(typeof File!=='undefined'&&body instanceof File&&body.name){
+    headers['X-File-Name']=encodeURIComponent(body.name)
+  }
+  const res=await fetch(path,{method:'POST',headers,body,signal})
+  if(!res.ok)throw Error(await res.text())
+  return res
+}
+async function api(path,payload){
+  return (await post(path,JSON.stringify(payload))).json()
+}
+function rememberName(b,r,hint){
+  const name=r.name.trim()
+  if(!name||!r.productName)return
+  r.name=name
+  hint.textContent='保存名称中…'
+  const data={entry:b.entry,slot:r.slot,name}
+  nameSaves=nameSaves.then(async()=>{
+    const saved=await api('/product-name',data)
+    r.rememberedName=saved.name
+    if(r.name===name)hint.textContent='已记住名称'
+  }).catch(e=>{
+    hint.textContent='名称未记住'
+    message('商品名称保存失败。'+e.message)
+  })
+}
+async function refreshHistory(){
+  const data=await api('/history',{current:bills.map(b=>b.entry).filter(Boolean)})
+  records=data.records
+  if(!standard||$('expected').value===standard)$('expected').value=data.buyer||''
+  standard=data.buyer||''
+  schoolInfo.name=data.school??''
+  schoolInfo.buyerAliases=Array.isArray(data.buyerAliases)?data.buyerAliases:[]
+  schoolInfo.guideUrl=data.guideUrl||''
+  schoolInfo.edition=data.edition||'ujs'
+  schoolInfo.guide=!!data.guide
+  schoolInfo.hasDefaultGuide=data.hasDefaultGuide!==false
+  schoolInfo.template=!!data.template
+  schoolInfo.guideToc=data.guideToc||null
+  schoolInfo.rules={...DEFAULT_SCHOOL_RULES,...(data.rules||schoolInfo.rules)}
+  schoolRules=schoolInfo.rules
+  draftRequiredDocs=structuredClone(schoolRules.requiredDocs||{})
+  updateSchoolTexts()
+  $('expected').disabled=false
+  $('historyBtn').title='本机台账 '+records.length+' 张'
+  refreshPortal()
+  dbReady=true
+  scheduleExcel()
+  if($('historyDialog').open)drawHistory()
+  if(typeof onboarding!=='undefined')onboarding.sync(data.onboarding)
+}
+function updateDB(task){
+  dbPending++
+  $('dbState').textContent='正在核对票号…'
+  $('export').disabled=true
+  dbSerial=dbSerial.then(async()=>{
+    if(task)await task()
+    await refreshHistory()
+  }).catch(e=>{
+    dbReady=false
+    message('票号库同步失败，请核对后重试。'+e.message)
+  }).finally(()=>{
+    dbPending--
+    $('dbState').textContent=dbReady?'离开输入框后自动更新':'票号库未同步'
+    queue()
+  })
+  return dbSerial
+}
+function saveEntry(b){
+  const values={invoiceNo:b.invoiceNo,issueDate:b.issueDate,sellerId:b.sellerId,total:b.total,buyerName:b.buyerName,sellerName:b.sellerName}
+  if(b.archiveDigest)values.archiveDigest=b.archiveDigest
+  if(b.sourcePage)values.sourcePage=b.sourcePage
+  if(b.sourcePages)values.sourcePages=b.sourcePages
+  if(b.manual){
+    if(!b.entry&&!noOK(b.invoiceNo))return
+    values.manual=true
+    values.ticket=b.ticket||''
+    values.credit=!!b.credit
+    values.rows=b.rows.map(({name,model,unit,qty,amount,slot})=>({name,model,unit,qty,amount,slot,suggested:defaultKind}))
+  }
+  updateDB(async()=>{
+    if(b.entryConflict&&!b.manual){
+      values.retryOriginal=true
+      values.rows=b.rows
+      values.fees=b.fees
+      values.ticket=b.ticket
+      values.credit=!!b.credit
+    }
+    const result=await api('/entry',{...values,entry:b.entry})
+    b.entry=result.entry
+    b.entryConflict=result.entryConflict
+  })
+}
+const historyChecked=new Set()
+function nonMaterialKinds(r){
+  return kindsOf(r).filter(k=>k!==defaultKind&&k!=='运费配送')
+}
+function updateHistoryBatchBar(){
+  const visibleRows=window._historyRows||[]
+  const allNos=new Set(records.map(r=>r.invoiceNo))
+  for(const no of [...historyChecked])if(!allNos.has(no))historyChecked.delete(no)
+  const selectedRecords=records.filter(r=>historyChecked.has(r.invoiceNo))
+  const visibleChecked=visibleRows.filter(r=>historyChecked.has(r.invoiceNo)).length
+  const checkAll=$('historyCheckAll')
+  if(checkAll){
+    checkAll.checked=!!visibleRows.length&&visibleChecked===visibleRows.length
+    checkAll.indeterminate=visibleChecked>0&&visibleChecked<visibleRows.length
+  }
+  if($('historySelectedInfo')){
+    $('historySelectedInfo').textContent=selectedRecords.length
+      ?'已选 '+selectedRecords.length+' 项 · 合计 ¥ '+yuan(selectedRecords.reduce((s,r)=>s+r.fen,0))
+      :'未选中条目（勾选左侧复选框可批量操作）'
+  }
+  const otherKinds=selectedRecords.filter(r=>nonMaterialKinds(r).length)
+  if($('historyBatchWarn')){
+    if(otherKinds.length){
+      const labels=[...new Set(otherKinds.flatMap(nonMaterialKinds))].join('、')
+      $('historyBatchWarn').textContent='提示：已选含 '+otherKinds.length+' 项非普通材料（'+labels+'），导出时不禁止，请按规定核对处理'
+      $('historyBatchWarn').hidden=false
+    }else{
+      $('historyBatchWarn').textContent=''
+      $('historyBatchWarn').hidden=true
+    }
+  }
+  if($('historyBatchWord'))$('historyBatchWord').disabled=!selectedRecords.length
+  if($('historyBatchDelete'))$('historyBatchDelete').disabled=!selectedRecords.length
+}
+function drawHistory(){
+  const query=$('searchNo').value.trim().toUpperCase()
+  const kindVal=$('kindFilter')?.value||''
+  const groups=sellerDayTotals(records)
+  const rows=records.filter(r=>{
+    if(kindVal&&(kindVal==='待补原票'?!r.claimOnly:!kindsOf(r).includes(kindVal)))return false
+    if($('stateFilter').value&&$('stateFilter').value!==(r.work.state||states[0]))return false
+    if(!r.issueDate.startsWith($('monthFilter').value))return false
+    if(!query)return true
+    const itemNames=(r.items||[]).map(i=>i.displayName||i.name).join(' ')
+    return [r.invoiceNo,itemNames,r.sellerId,r.sellerName,...Object.values(r.work)].join(' ').toUpperCase().includes(query)
+  })
+  $('ledgerSum').textContent='匹配票面合计 ¥ '+yuan(rows.reduce((s,r)=>s+r.fen,0))
+  $('stats').textContent='共 '+records.length+' 个不同票号，累计录入 '+records.reduce((s,r)=>s+r.times,0)+' 次，重复票号 '+records.filter(r=>r.times>1).length+' 个。当前匹配 '+rows.length+' 个。'
+  const frag=document.createDocumentFragment()
+  window._historyRows=rows
+  if(window._historySelected===undefined||window._historySelected>=rows.length)window._historySelected=0
+  rows.forEach((r,idx)=>{
+    const tr=document.createElement('tr')
+    tr.tabIndex=0
+    tr.dataset.historyIndex=String(idx)
+    if(idx===window._historySelected)tr.classList.add('qlRowSelected')
+    const selectRow=()=>{
+      window._historySelected=idx
+      for(const rowEl of $('historyRows').children)rowEl.classList.toggle('qlRowSelected',rowEl===tr)
+    }
+    tr.onclick=e=>{selectRow();if(!e.target.closest('button,input'))tr.focus({preventScroll:true})}
+    tr.onfocus=selectRow
+    const policy=guideCheck(r)
+    const group=groups.get(sellerDayKey(r.issueDate,r.sellerId))
+    const subtotal=group?group.count+' 张 · '+yuan(group.sum)+' 元':'无法统计'
+    const itemText=(r.items||[]).map(i=>i.displayName||i.name).filter(Boolean).join('、')||'—'
+
+    // 0. 复选框
+    const checkCell=tr.insertCell()
+    checkCell.className='historyCheckCol'
+    const cb=document.createElement('input')
+    cb.type='checkbox'
+    cb.dataset.qlIgnore='1'
+    cb.checked=historyChecked.has(r.invoiceNo)
+    cb.setAttribute('aria-label','选择发票 '+r.invoiceNo)
+    cb.onclick=e=>e.stopPropagation()
+    cb.onchange=()=>{
+      if(cb.checked)historyChecked.add(r.invoiceNo)
+      else historyChecked.delete(r.invoiceNo)
+      updateHistoryBatchBar()
+    }
+    checkCell.append(cb)
+
+    // 1. 发票号码
+    const noCell=tr.insertCell()
+    noCell.textContent=r.invoiceNo
+    const noHints=[]
+    if(r.issueDate)noHints.push('开票日：'+r.issueDate)
+    if(policy.deadline)noHints.push(policy.deadline)
+    if(r.archivePath)noHints.push('归档位置：发票/'+r.archivePath)
+    if(noHints.length)noCell.title=noHints.join('\n')
+
+    // 2. 项目名称
+    const itemCell=tr.insertCell()
+    itemCell.className='historyItemCol'
+    itemCell.textContent=itemText
+    itemCell.title=itemText
+
+    // 3. 价税合计
+    const totalCell=tr.insertCell()
+    totalCell.textContent=yuan(r.fen)
+    if(schoolRules.thresholdFen>0&&r.fen>=schoolRules.thresholdFen){
+      totalCell.className='red'
+      totalCell.append(' · ≥'+yuan(schoolRules.thresholdFen)+'元')
+    }
+    if(r.fen<0){totalCell.className='red';totalCell.append(' · 负数')}
+
+    // 4. 该销售方当日合计
+    const subCell=tr.insertCell()
+    subCell.textContent=subtotal
+    subCell.title=[r.sellerName,r.sellerId].filter(Boolean).join(' · ')
+    if(exceedsDailyLimit(group)){subCell.className='red';subCell.append(' · 同日超额')}
+
+    // 5. 录入次数
+    const timesCell=tr.insertCell()
+    timesCell.textContent=String(r.times)
+    if(r.times>1){
+      noCell.className=timesCell.className='red'
+      timesCell.append(' 次 · 重复')
+    }
+
+    // 6. 状态与编辑
+    const stateCell=tr.insertCell()
+    const edit=document.createElement('button')
+    edit.dataset.qlIgnore='1'
+    edit.textContent=(r.work.state||states[0])+' · 编辑'
+    if(policy.red.length){
+      edit.className='red'
+      edit.textContent+=' · '+policy.red.length+' 项提醒'
+      edit.title=policy.red.join('\n')
+    }
+    edit.onclick=()=>openWork(r)
+    stateCell.append(edit)
+
+    // 7. 分类
+    const kindCell=tr.insertCell()
+    kindCell.textContent=r.claimOnly?'待补原票':(kindsOf(r).join('、')||'待补录')
+    if(!r.claimOnly&&nonMaterialKinds(r).length){
+      kindCell.className='batchWarnCell'
+      kindCell.title='非普通材料分类，批量导出出入库单时会保留并提示复核'
+    }
+
+    // 8. 课题
+    tr.insertCell().textContent=r.work.project||'—'
+
+    // 9. 最近录入
+    tr.insertCell().textContent=r.lastSeen.replace('T',' ')
+
+    // 10. 操作
+    const actions=tr.insertCell()
+    actions.className='pinActions'
+    const previewBtn=document.createElement('button')
+    previewBtn.textContent='预览'
+    previewBtn.disabled=!r.hasArchive
+    previewBtn.title=r.hasArchive?'按空格快速预览（发票/'+r.archivePath+'）':'暂无本机归档原件'
+    previewBtn.onclick=e=>{e.stopPropagation();selectRow();quickLook.openHistory(idx)}
+    const del=document.createElement('button')
+    del.dataset.qlIgnore='1'
+    del.className='red';del.textContent='删除'
+    del.onclick=e=>{e.stopPropagation();deleteInvoice(r)}
+    actions.append(previewBtn,del)
+    frag.append(tr)
+  })
+  $('historyRows').replaceChildren(frag)
+  updateHistoryBatchBar()
+}
+if($('historyCheckAll'))$('historyCheckAll').onchange=e=>{
+  for(const r of (window._historyRows||[])){
+    if(e.target.checked)historyChecked.add(r.invoiceNo)
+    else historyChecked.delete(r.invoiceNo)
+  }
+  drawHistory()
+}
+async function runLedgerWordDownload(exportable,allSelected,dates){
+  const projects=[...new Set(allSelected.map(r=>r.work.project).filter(Boolean))]
+  const project=projects.length===1?projects[0]:($('project').value||'')
+  $('historyBatchWord').disabled=true
+  try{
+    const f=$('template').files[0]
+    const template=f?await readFile(f):null
+    const body=JSON.stringify({project,dates,template,includeAll:true,bills:exportable})
+    const blob=await (await post('/word',body)).blob()
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='材料出入库单-'+dates[0]+'.docx'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }catch(e){alert('批量导出失败：'+e.message)}
+  finally{updateHistoryBatchBar()}
+}
+async function exportLedgerWord(){
+  if(busyImport()||dbPending||exporting)return alert('请等待当前操作完成。')
+  const selected=(window._historyRows||[]).filter(r=>historyChecked.has(r.invoiceNo))
+  const allSelected=selected.length?selected:records.filter(r=>historyChecked.has(r.invoiceNo))
+  if(!allSelected.length)return alert('请先勾选要导出出入库单的发票。')
+  const dates=[$('dateIn').value||localISO(),$('dateOut').value||localISO()]
+  if(dates[1]<dates[0])return alert('出库日期不能早于入库日期，请在“本批设置”核对日期。')
+  const exportable=[], nonMaterialItems=[], skipped=[]
+  for(const r of allSelected){
+    if(r.work.state==='已报销'){skipped.push(r.invoiceNo+'（已报销，不可重复导出）');continue}
+    if(r.credit||r.fen<=0||r.work.state==='已红冲'){skipped.push(r.invoiceNo+'（红字/负数/已红冲）');continue}
+    if(r.claimOnly||!r.items?.length){skipped.push(r.invoiceNo+'（缺少商品明细）');continue}
+    const rows=[], fees=[]
+    for(const it of r.items){
+      const name=(it.displayName||it.name||'').trim()
+      const kind=kindOf(it,r.work)
+      if(it.suggested==='运费配送'&&['配送服务费','配送费'].includes(name)){
+        fees.push({name,amount:it.amount})
+      }else{
+        rows.push({
+          name,model:it.model||'',unit:it.unit||'',
+          qty:it.qty||(kind!==defaultKind?'1':''),amount:it.amount||'',kind
+        })
+      }
+    }
+    const hasExportableRow=rows.some(it=>it.name&&Number(it.qty)>0&&cents(it.amount)>0)
+    if(!hasExportableRow){skipped.push(r.invoiceNo+'（缺少有效品名、数量或金额）');continue}
+    const others=nonMaterialKinds(r)
+    if(others.length){
+      const names=rows.filter(it=>it.kind!==defaultKind).map(it=>it.name).filter(Boolean).join('、')
+      nonMaterialItems.push(`${r.invoiceNo} · ${names||'非普通材料'}（${others.join('、')} · ¥ ${yuan(r.fen)}）`)
+    }
+    exportable.push({
+      invoiceNo:r.invoiceNo,credit:false,rows,fees,
+      total:yuan(r.fen),confirmed:true,excluded:'',deletedAmounts:[]
+    })
+  }
+  if(!exportable.length){
+    return alert('所选发票均无法导出出入库单：\n'+skipped.join('\n'))
+  }
+  if(!nonMaterialItems.length&&!skipped.length){
+    return runLedgerWordDownload(exportable,allSelected,dates)
+  }
+  const dlg=$('batchWordDialog')
+  $('batchWordLead').textContent='共选中 '+allSelected.length+' 张发票，本次将导出 '+exportable.length+' 张（不禁止其他分类材料导出）。'
+  const warnBox=$('batchWordWarnBox')
+  warnBox.hidden=!nonMaterialItems.length
+  if(nonMaterialItems.length){
+    warnBox.replaceChildren()
+    const head=document.createElement('strong')
+    head.textContent='注意：以下 '+nonMaterialItems.length+' 张为非普通材料，已纳入本次导出，请按本校规定单独核对（如危化品平台单据、固定资产入库或专项审批）：'
+    const ul=document.createElement('ul')
+    for(const text of nonMaterialItems){
+      const li=document.createElement('li')
+      li.textContent=text
+      ul.append(li)
+    }
+    warnBox.append(head,ul)
+  }
+  const skipBox=$('batchWordSkipBox')
+  skipBox.hidden=!skipped.length
+  if(skipped.length){
+    skipBox.replaceChildren()
+    const head=document.createElement('strong')
+    head.textContent='以下 '+skipped.length+' 张因状态受保护或缺少有效明细将跳过：'
+    const ul=document.createElement('ul')
+    for(const text of skipped){
+      const li=document.createElement('li')
+      li.textContent=text
+      ul.append(li)
+    }
+    skipBox.append(head,ul)
+  }
+  $('batchWordCancel').onclick=$('batchWordCancel2').onclick=()=>dlg.close()
+  $('batchWordConfirm').onclick=()=>{
+    dlg.close()
+    runLedgerWordDownload(exportable,allSelected,dates)
+  }
+  dlg.showModal()
+}
+async function batchDeleteInvoices(){
+  if(busyImport()||dbPending||exporting)return alert('请先暂停并停止剩余导入，或等待当前操作完成。')
+  const selected=records.filter(r=>historyChecked.has(r.invoiceNo))
+  if(!selected.length)return alert('请先勾选要删除的发票。')
+  if(!confirm('确认将选中的 '+selected.length+' 张发票的全部录入及登记信息移入回收站？本批同号发票会同时移除，磁盘原文件不受影响，可在回收站恢复。'))return
+  $('historyBatchDelete').disabled=true
+  try{
+    await nameSaves
+    await api('/recycle',{action:'delete_batch',items:selected.map(r=>({invoiceNo:r.invoiceNo,times:r.times}))})
+    const removed=new Set(selected.map(r=>r.invoiceNo))
+    for(const no of removed)historyChecked.delete(no)
+    bills=bills.filter(b=>!removed.has(b.invoiceNo))
+    if(active&&removed.has(active.invoiceNo))show(bills.find(visible)||null)
+    await updateDB()
+    if(claimDraft)matchClaim()
+  }catch(e){alert(e.message)}
+  finally{updateHistoryBatchBar()}
+}
+if($('historyBatchWord'))$('historyBatchWord').onclick=exportLedgerWord
+if($('historyBatchDelete'))$('historyBatchDelete').onclick=batchDeleteInvoices
+$('searchNo').oninput=drawHistory
+$('historyBtn').onclick=()=>openLedger('')
+async function openLedger(state=''){
+  historyChecked.clear()
+  if($('kindFilter'))$('kindFilter').value=''
+  $('stateFilter').value=state
+  $('monthFilter').value=$('searchNo').value=''
+  window._historySelected=0
+  await updateDB()
+  drawHistory()
+  $('historyDialog').showModal()
+  $('historyDialog').querySelector('.history-scroll').scrollTop=0
+  $('historyRows').querySelector('tr')?.focus({preventScroll:true})
+}
+$('closeHistory').onclick=()=>$('historyDialog').close()
+async function exportLedgerFile(format){
+  try{
+    const payload={
+      query:$('searchNo').value.trim(),
+      kind:$('kindFilter')?.value||'',
+      state:$('stateFilter').value,
+      month:$('monthFilter').value,
+      format
+    }
+    const response=await post('/export-ledger',JSON.stringify(payload))
+    const blob=await response.blob()
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='发票台账-'+localISO()+'.'+format
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }catch(e){alert('导出失败：'+e.message)}
+}
+if($('exportLedgerXlsx'))$('exportLedgerXlsx').onclick=()=>exportLedgerFile('xlsx')
+if($('exportLedgerCsv'))$('exportLedgerCsv').onclick=()=>exportLedgerFile('csv')
+$('expected').oninput=()=>{
+  $('saveBuyer').hidden=$('expected').value===standard
+  queue()
+}
+$('saveBuyer').onclick=async()=>{
+  const value=$('expected').value.trim().toUpperCase()
+  if(!/^[0-9A-Z]{15,20}$/.test(value))return message('标准税号需要 15 至 20 位数字或字母。')
+  message()
+  await updateDB(async()=>{
+    standard=(await api('/buyer',{buyer:value})).buyer
+    $('expected').value=standard
+    $('saveBuyer').hidden=true
+  })
+}
+function templateLabel(){
+  const f=$('template').files[0]
+  return f?f.name:(schoolInfo.template?'本校模板 · 更换':(schoolInfo.name?schoolInfo.name+'默认模板 · 更换':'内置通用模板 · 更换'))
+}
+const ruleFactor=key=>/Months$/.test(key)?1:100
+const splitList=s=>String(s||'').split(/[,，、;\n]+/).map(x=>x.trim()).filter(Boolean)
+function renderRequiredDocs(){
+  const sel=$('reqDocKind'), box=$('reqDocList')
+  if(!sel||!box)return
+  if(!sel.options.length){
+    for(const k of expenseKinds)sel.add(new Option(k))
+  }
+  box.replaceChildren()
+  const entries=Object.entries(draftRequiredDocs||{}).filter(([,v])=>Array.isArray(v)&&v.length)
+  if(!entries.length){
+    const emptyNote=document.createElement('small')
+    emptyNote.textContent='尚未配置自定义分类附件，可选择上方分类添加。'
+    box.append(emptyNote)
+    return
+  }
+  for(const [kind,labels] of entries){
+    const row=document.createElement('div')
+    row.className='reqDocRow'
+    const title=document.createElement('b')
+    title.textContent=kind
+    const span=document.createElement('span')
+    span.textContent=labels.join('、')
+    const editBtn=document.createElement('button')
+    editBtn.type='button';editBtn.className='link';editBtn.textContent='编辑'
+    editBtn.onclick=()=>{sel.value=kind;$('reqDocItems').value=labels.join('、');$('reqDocItems').focus()}
+    const delBtn=document.createElement('button')
+    delBtn.type='button';delBtn.className='link red';delBtn.textContent='删除'
+    delBtn.onclick=()=>{delete draftRequiredDocs[kind];renderRequiredDocs();$('saveSchool').hidden=!schoolConfigChanged()}
+    row.append(title,span,editBtn,delBtn)
+    box.append(row)
+  }
+}
+function updateSchoolTexts(){
+  const name=schoolInfo.name, custom=schoolInfo.guide, hasDefault=schoolInfo.hasDefaultGuide
+  const isUjs=name==='江苏大学'
+  schoolName=name
+  schoolBuyerAliases=schoolInfo.buyerAliases||[]
+  if(custom){
+    $('guideTileText').textContent=(name||'本校')+'（本校上传指南）'
+    $('readerSubtitle').textContent=(name||'本校')+' · 本校上传指南'
+    $('guideState').textContent='已使用本校指南'
+  }else if(hasDefault&&isUjs){
+    $('guideTileText').textContent='江苏大学财务处　/　2025 年 3 月版'
+    $('readerSubtitle').textContent='江苏大学财务处 · 2025 年 3 月版'
+    $('guideState').textContent='未上传，当前用内置江苏大学指南'
+  }else if(hasDefault){
+    $('guideTileText').textContent='尚未上传本校指南（当前仅附带内置参考示例）'
+    $('readerSubtitle').textContent='尚未上传本校指南 · 当前查看内置参考版'
+    $('guideState').textContent='尚未上传本校指南（内置为江苏大学参考版）'
+  }else{
+    $('guideTileText').textContent='尚未上传本校报销指南，请点顶部“学校配置”上传 PDF'
+    $('readerSubtitle').textContent='尚未上传本校报销指南'
+    $('guideState').textContent='未上传本校指南（中性版不附带高校 PDF）'
+  }
+  const siteUrl=schoolInfo.guideUrl||(!custom&&hasDefault&&isUjs?'https://cwc.ujs.edu.cn/content.jsp?urltype=news.NewsContentUrl&wbtreeid=1094&wbnewsid=6469':'')
+  $('guideSite').href=siteUrl||'#'
+  $('guideSite').hidden=!siteUrl
+  $('settingsSchoolNote').textContent=schoolRules.builtinRules
+    ?(custom||!isUjs
+      ?'逐票登记的内容优先。当前已开启内置参考细则，请以本校指南及上方自定义阈值为准。入库默认全部领用，出库库存为零。'
+      :'逐票登记的内容优先。指南依据江苏大学财务处 2025 年 3 月版，引用页脚页码。入库默认全部领用，出库库存为零。')
+    :'逐票登记的内容优先。当前未启用内置细则，按基础校验与本校自定义附件清单核对。'
+  $('schoolTemplateState').textContent=schoolInfo.template?'已使用本校模板':'未上传，当前用内置模板'
+  const toc=schoolInfo.guideToc
+  $('tocState').textContent=toc?`已载入目录（${(toc.chapters||[]).length} 项，页码偏移 ${toc.pageOffset||0}）`:'未上传目录（可选，配置包可自动携带 toc.json）'
+  $('tocReset').hidden=!toc
+  $('guideReset').hidden=!custom
+  $('guideReset').textContent=hasDefault?'恢复内置指南':'移除已上传指南'
+  $('schoolTemplateReset').hidden=!schoolInfo.template
+  $('choose').textContent=templateLabel()
+  if($('buyerAliasesInput'))$('buyerAliasesInput').value=(schoolInfo.buyerAliases||[]).join('、')
+  if($('guideUrlInput'))$('guideUrlInput').value=schoolInfo.guideUrl||''
+  if($('researchFundPrefixesInput'))$('researchFundPrefixesInput').value=(schoolRules.researchFundPrefixes||[]).join(', ')
+  if($('centralFundPrefixesInput'))$('centralFundPrefixesInput').value=(schoolRules.centralFundPrefixes||[]).join(', ')
+  for(const [key,input] of Object.entries(ruleInputs()))$(input).value=String((schoolRules[key]??0)/ruleFactor(key))
+  $('chemicalWarning').checked=!!schoolRules.chemicalWarning
+  $('builtinRules').checked=!!schoolRules.builtinRules
+  renderRequiredDocs()
+  if($('genericInitBanner'))$('genericInitBanner').hidden=!!(schoolInfo.name&&standard)
+}
+function readFile(f){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(reader.result.split(',')[1])
+    reader.onerror=reject
+    reader.readAsDataURL(f)
+  })
+}
+function schoolConfigChanged(){
+  const aliasesChanged=JSON.stringify(splitList($('buyerAliasesInput')?.value))!==JSON.stringify(schoolInfo.buyerAliases||[])
+  const urlChanged=($('guideUrlInput')?.value||'').trim()!==(schoolInfo.guideUrl||'')
+  const resPrefixChanged=JSON.stringify(splitList($('researchFundPrefixesInput')?.value))!==JSON.stringify(schoolRules.researchFundPrefixes||[])
+  const cenPrefixChanged=JSON.stringify(splitList($('centralFundPrefixesInput')?.value))!==JSON.stringify(schoolRules.centralFundPrefixes||[])
+  const docsChanged=JSON.stringify(draftRequiredDocs||{})!==JSON.stringify(schoolRules.requiredDocs||{})
+  return $('schoolNameInput').value.trim()!==schoolInfo.name||
+    aliasesChanged||urlChanged||resPrefixChanged||cenPrefixChanged||docsChanged||
+    Object.entries(ruleInputs()).some(([key,input])=>Math.round(Number($(input).value||0)*ruleFactor(key))!==schoolRules[key])||
+    $('chemicalWarning').checked!==!!schoolRules.chemicalWarning||
+    $('builtinRules').checked!==!!schoolRules.builtinRules
+}
+function ruleInputs(){
+  return {
+    thresholdFen:'schoolThreshold',invoiceDeadlineMonths:'invoiceDeadlineMonths',
+    eventDeadlineMonths:'eventDeadlineMonths',travelHardDeadlineMonths:'travelHardDeadlineMonths',
+    directApprovalFen:'directApprovalFen',contractFen:'contractFen',
+    researchContractFen:'researchContractFen',researchMandatoryContractFen:'researchMandatoryContractFen',
+    instrumentContractFen:'instrumentContractFen',
+    researchApprovalFen:'researchApprovalFen',horizontalLaborApprovalFen:'horizontalLaborApprovalFen',
+    rentalContractFen:'rentalContractFen',businessReceptionApprovalFen:'businessReceptionApprovalFen',
+    softwareAssetFen:'softwareAssetFen',furnitureAssetFen:'furnitureAssetFen',
+    overtimeMealFen:'overtimeMealFen',officialMealFen:'officialMealFen',
+    localOfficialMealFen:'localOfficialMealFen',businessMealFen:'businessMealFen',
+    localBusinessMealFen:'localBusinessMealFen',simpleMealFen:'simpleMealFen',
+    meetingDayFen:'meetingDayFen',meetingLodgingDeductionFen:'meetingLodgingDeductionFen',
+    meetingMealDeductionFen:'meetingMealDeductionFen'
+  }
+}
+function currentRules(){
+  const rules={}
+  for(const [key,input] of Object.entries(ruleInputs())){
+    const factor=ruleFactor(key)
+    const value=Math.round(Number($(input).value||0)*factor)
+    if(!Number.isFinite(value)||value<0||value>100000000)throw Error('金额或期限规则需在允许范围内。')
+    rules[key]=value
+  }
+  rules.chemicalWarning=$('chemicalWarning').checked
+  rules.builtinRules=$('builtinRules').checked
+  rules.researchFundPrefixes=splitList($('researchFundPrefixesInput')?.value)
+  rules.centralFundPrefixes=splitList($('centralFundPrefixesInput')?.value)
+  rules.requiredDocs=structuredClone(draftRequiredDocs||{})
+  return rules
+}
+for(const id of ['schoolNameInput','buyerAliasesInput','guideUrlInput','researchFundPrefixesInput','centralFundPrefixesInput',...Object.values(ruleInputs()),'chemicalWarning','builtinRules']){
+  if(!$(id))continue
+  $(id).oninput=$(id).onchange=()=>{
+    $('saveSchool').hidden=!schoolConfigChanged()
+  }
+}
+if($('addReqDoc'))$('addReqDoc').onclick=()=>{
+  const kind=$('reqDocKind').value
+  const items=splitList($('reqDocItems').value)
+  if(!kind)return
+  if(!items.length){
+    delete draftRequiredDocs[kind]
+  }else{
+    draftRequiredDocs[kind]=items
+  }
+  $('reqDocItems').value=''
+  renderRequiredDocs()
+  $('saveSchool').hidden=!schoolConfigChanged()
+}
+$('saveSchool').onclick=async()=>{
+  const name=$('schoolNameInput').value.trim()
+  if(!name||name.length>30)return message('请填写 1 至 30 个字的学校名称。')
+  const buyerAliases=splitList($('buyerAliasesInput')?.value)
+  const guideUrl=($('guideUrlInput')?.value||'').trim()
+  let rules
+  try{rules=currentRules()}catch(e){return message(e.message)}
+  message()
+  await updateDB(async()=>{
+    const result=await api('/school',{name,buyerAliases,guideUrl,rules})
+    schoolInfo.name=result.name
+    schoolInfo.buyerAliases=result.buyerAliases||[]
+    schoolInfo.guideUrl=result.guideUrl||''
+    schoolInfo.rules=result.rules
+    schoolRules=schoolInfo.rules
+    draftRequiredDocs=structuredClone(schoolRules.requiredDocs||{})
+    updateSchoolTexts()
+    $('schoolNameInput').value=result.name
+    $('saveSchool').hidden=true
+  })
+}
+function buildAgentPrompt(){
+  const name=($('schoolNameInput')?.value||schoolInfo.name||'').trim()
+  const schoolLabel=name&&name!=='江苏大学'?name:'【请替换为你的学校名称，如：东南大学】'
+  return `你是高校财务报销制度整理与配置打包助手。请帮我整理「${schoolLabel}」的日常业务报销规则，并生成一份可直接导入本地报销工具（顶部“学校配置 → 导入学校配置包”）的标准 .zip 配置包。
+
+## 一、请先核对需要我提供哪些文件与表格（缺项不影响运行）
+本工具对配置包采用容错导入机制：**除学校名称外，以下所有文件和字段均为可选，缺少任何一项都不会导致程序报错或无法运行**。请先检查我当前对话/目录中已提供的材料，缺项可提示我补充或直接按空值/0处理：
+1. **本校财务处《日常业务报销指南》/《财务报销管理办法》PDF 或官网链接** → 打包为 \`报销指南.pdf\` 并记录 \`guideUrl\`（缺失时仅不显示内置指南，不影响识别发票和填表）。
+2. **任意一张抬头为本校的电子发票（PDF/图片）或学校开票信息** → 用于提取 15~20 位标准购买方税号 \`buyer\` 及全称/二级校区抬头别名 \`buyerAliases\`（缺失时仅跳过税号一致性红警）。
+3. **本校官方《材料出入库单 / 低值易耗品验收单》空白 Word（.docx）模板** → 打包为 \`材料出入库模板.docx\`（支持单表或双表、6~10 列含“材料名称”和“金额”列，支持 \`{{school}}\` \`{{project}}\` \`{{date}}\` \`{{dateIn}}\` \`{{dateOut}}\` \`{{total}}\` \`{{totalUpper}}\` 占位符，须无宏、无嵌入对象；缺失时程序自动用内置通用模板生成）。
+4. **差旅、会议、培训、公务/业务接待、采购合同与审批管理办法**（如有）→ 用于提取金额/期限阈值与各费用分类所需附件清单 \`requiredDocs\`。
+5. **本校科研/专项经费编号规则说明**（如有）→ 用于配置 \`researchFundPrefixes\` 与 \`centralFundPrefixes\`（不确定时务必留空 \`[]\`，避免误判）。
+
+## 二、标准配置包（.zip）结构与字段规范
+请生成 \`学校配置包-<校名>.zip\`（若当前环境无法直接生成 .zip，请输出完整的 \`school.json\` 与可选 \`toc.json\`，并说明如何与 PDF/docx 一起打包为 .zip）：
+- \`school.json\`（**必填**）
+- \`报销指南.pdf\`（可选）
+- \`toc.json\`（可选，格式：\`{"pageOffset": 0, "chapters": [[0, "封面"], [2, "差旅费"]]}\`，其中 \`印刷页码 = PDF页码(从1开始) + pageOffset\`，\`chapters\` 首项为从 0 开始的 PDF 页索引）
+- \`材料出入库模板.docx\`（可选）
+
+\`school.json\` 格式要求（**金额单位一律为整数“分”= 元×100；期限单位为整数“月”；制度未提及或不确定的数值一律填 0，切勿猜测编造；外校请将 \`builtinRules\` 设为 \`false\`**）：
+\`\`\`json
+{
+  "name": "${schoolLabel}",
+  "buyer": "",
+  "buyerAliases": [],
+  "guideUrl": "",
+  "rules": {
+    "thresholdFen": 100000,
+    "invoiceDeadlineMonths": 12,
+    "eventDeadlineMonths": 3,
+    "travelHardDeadlineMonths": 6,
+    "directApprovalFen": 0,
+    "contractFen": 0,
+    "researchContractFen": 0,
+    "researchMandatoryContractFen": 0,
+    "instrumentContractFen": 0,
+    "researchApprovalFen": 0,
+    "horizontalLaborApprovalFen": 0,
+    "rentalContractFen": 0,
+    "businessReceptionApprovalFen": 0,
+    "softwareAssetFen": 0,
+    "furnitureAssetFen": 0,
+    "overtimeMealFen": 0,
+    "officialMealFen": 0,
+    "localOfficialMealFen": 0,
+    "businessMealFen": 0,
+    "localBusinessMealFen": 0,
+    "simpleMealFen": 0,
+    "meetingDayFen": 0,
+    "meetingLodgingDeductionFen": 0,
+    "meetingMealDeductionFen": 0,
+    "chemicalWarning": true,
+    "builtinRules": false,
+    "researchFundPrefixes": [],
+    "centralFundPrefixes": [],
+    "requiredDocs": {
+      "普通材料": ["购货清单", "材料出入库单"]
+    }
+  }
+}
+\`\`\`
+说明：\`requiredDocs\` 支持的费用分类键名仅限：\`普通材料\`、\`化学试剂\`、\`仪器设备\`、\`维修服务\`、\`测试加工\`、\`委托业务\`、\`家具\`、\`软件\`、\`印刷\`、\`图书\`、\`出版\`、\`论文发表\`、\`知识产权及论文服务\`、\`餐饮\`、\`住宿\`、\`差旅交通\`、\`差旅参会\`、\`因公出境\`、\`会议\`、\`培训\`、\`劳务酬金\`、\`运费配送\`、\`其他费用\`。
+
+## 三、输出完成后，请务必向我汇报以下三份清单
+1. **已整理生效的内容与依据**：列出提取到的金额、期限、附件清单及对应制度出处/页码。
+2. **输出后还差哪些信息（缺失项清单）**：明确列出尚未提供的文件（如税号、指南 PDF、Word 模板、toc.json）以及暂设为 \`0\` 或 \`[]\` 的规则字段，并说明每项缺失对工具的具体影响（同时确认：缺失这些可选信息**不会导致程序运行失败**，可先导入使用，日后随时补充）。
+3. **下一步导入操作指引**：提示我打开本地报销工具 → 点击顶部「学校配置」→ 点击「导入学校配置包」选择生成的 .zip 文件即可完成全校复用。`
+}
+function refreshAgentPrompt(){
+  if($('agentPromptText'))$('agentPromptText').value=buildAgentPrompt()
+}
+async function copyAgentPromptText(){
+  const text=buildAgentPrompt()
+  if($('agentPromptText'))$('agentPromptText').value=text
+  let ok=false
+  try{
+    if(navigator.clipboard?.writeText){
+      await navigator.clipboard.writeText(text)
+      ok=true
+    }
+  }catch{}
+  if(!ok&&$('agentPromptText')){
+    const box=$('agentPromptBox')
+    const wasOpen=box?.open
+    if(box)box.open=true
+    $('agentPromptText').focus()
+    $('agentPromptText').select()
+    ok=document.execCommand('copy')
+    if(box&&!wasOpen)box.open=false
+  }
+  const tip=ok?'提示词已复制到剪贴板，可直接粘贴到你的 AI Agent 中运行。':'自动复制受限，请展开下方文本框全选复制。'
+  if($('copyPromptState'))$('copyPromptState').textContent=tip
+  message(tip)
+}
+if($('copyAgentPrompt'))$('copyAgentPrompt').onclick=copyAgentPromptText
+if($('copyAgentPromptQuick'))$('copyAgentPromptQuick').onclick=copyAgentPromptText
+if($('schoolNameInput'))$('schoolNameInput').addEventListener('input',refreshAgentPrompt)
+function openSchoolConfig(){
+  $('schoolNameInput').value=schoolInfo.name
+  draftRequiredDocs=structuredClone(schoolRules.requiredDocs||{})
+  updateSchoolTexts()
+  refreshAgentPrompt()
+  if($('copyPromptState'))$('copyPromptState').textContent=''
+  $('saveSchool').hidden=true
+  $('saveBuyer').hidden=$('expected').value===standard
+  $('schoolNote').textContent=''
+  $('schoolDialog').showModal()
+  $('schoolDialog').querySelector('.pane').scrollTop=0
+}
+$('schoolBtn').onclick=openSchoolConfig
+if($('openSchoolInit'))$('openSchoolInit').onclick=openSchoolConfig
+$('doneSchool').onclick=()=>{
+  if(!$('saveBuyer').hidden||!$('saveSchool').hidden)return message('请先保存修改的学校配置或标准税号，或改回原值。')
+  $('schoolDialog').close()
+}
+$('schoolDialog').onclose=()=>{
+  $('expected').value=standard
+  $('saveBuyer').hidden=true
+  $('schoolNameInput').value=schoolInfo.name
+  draftRequiredDocs=structuredClone(schoolRules.requiredDocs||{})
+  $('saveSchool').hidden=true
+  $('schoolNote').textContent=''
+  queue()
+}
+$('pickToc').onclick=()=>$('tocFile').click()
+$('tocFile').onchange=async()=>{
+  const f=$('tocFile').files[0]
+  $('tocFile').value=''
+  if(!f)return
+  try{
+    const parsed=JSON.parse(await f.text())
+    const result=await api('/school',{guideToc:parsed})
+    schoolInfo.guideToc=result.guideToc||null
+    openGuide.reset()
+    updateSchoolTexts()
+    message('指南目录 toc.json 已保存。')
+  }catch(e){message(e.message||'toc.json 格式无效，需包含 pageOffset 与 chapters。')}
+}
+$('tocReset').onclick=async()=>{
+  try{
+    const result=await api('/school',{guideToc:null})
+    schoolInfo.guideToc=result.guideToc||null
+    openGuide.reset()
+    updateSchoolTexts()
+    message('已清除自定义指南目录。')
+  }catch(e){message(e.message)}
+}
+$('pickGuide').onclick=()=>$('guideFile').click()
+$('guideFile').onchange=async()=>{
+  const f=$('guideFile').files[0]
+  $('guideFile').value=''
+  if(!f)return
+  if(!/\.pdf$/i.test(f.name))return message('请选择 PDF 格式的报销指南。')
+  if(f.size>50*1024*1024)return message('指南超过 50 MB，请先压缩或拆分。')
+  message('正在保存本校指南…')
+  try{
+    const result=await api('/school',{guide:await readFile(f)})
+    schoolInfo.guide=!!result.guide
+    openGuide.reset()
+    updateSchoolTexts()
+    message('本校报销指南已保存。')
+  }catch(e){message(e.message)}
+}
+$('guideReset').onclick=async()=>{
+  try{
+    const result=await api('/school',{guide:''})
+    schoolInfo.guide=!!result.guide
+    openGuide.reset()
+    updateSchoolTexts()
+    message('已恢复内置江苏大学指南。')
+  }catch(e){message(e.message)}
+}
+$('pickSchoolTemplate').onclick=()=>$('schoolTemplateFile').click()
+$('schoolTemplateFile').onchange=async()=>{
+  const f=$('schoolTemplateFile').files[0]
+  $('schoolTemplateFile').value=''
+  if(!f)return
+  if(!/\.docx$/i.test(f.name))return message('请选择 .docx 格式的模板。')
+  if(f.size>32*1024*1024)return message('模板超过 32 MB，请检查文件。')
+  message('正在保存本校模板…')
+  try{
+    const result=await api('/school',{template:await readFile(f)})
+    schoolInfo.template=!!result.template
+    updateSchoolTexts()
+    message('本校出入库单模板已保存，导出时默认使用。')
+  }catch(e){message(e.message)}
+}
+$('schoolTemplateReset').onclick=async()=>{
+  try{
+    const result=await api('/school',{template:''})
+    schoolInfo.template=!!result.template
+    updateSchoolTexts()
+    message('已恢复内置出入库单模板。')
+  }catch(e){message(e.message)}
+}
+$('downloadGenericTemplate').onclick=async()=>{
+  try{
+    const response=await post('/school',JSON.stringify({action:'generic_template'}))
+    const blob=await response.blob()
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='通用材料出入库空白模板.docx'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    message('已下载通用空白模板，可直接按本校要求增删列或使用 {{school}}/{{project}}/{{dateIn}}/{{totalUpper}} 占位符微调。')
+  }catch(e){message(e.message)}
+}
+$('suggestRules').onclick=async()=>{
+  message('正在读取本校指南并提取规则建议…')
+  try{
+    const result=await api('/school',{action:'suggest'})
+    const rules=result.rules||{}
+    let count=0
+    for(const [key,input] of Object.entries(ruleInputs()))if(key in rules){
+      $(input).value=String(rules[key]/ruleFactor(key))
+      count++
+    }
+    if(rules.requiredDocs){
+      draftRequiredDocs={...draftRequiredDocs,...rules.requiredDocs}
+      renderRequiredDocs()
+      count+=Object.keys(rules.requiredDocs).length
+    }
+    $('ruleSuggestState').textContent=count?'已提取 '+count+' 项建议，请人工核实后保存':'未提取到明确数值或附件关键词'
+    $('saveSchool').hidden=!schoolConfigChanged()
+    message('规则建议已填入，请对照本校指南核实后保存。')
+  }catch(e){message(e.message)}
+}
+$('exportSchool').onclick=async()=>{
+  try{
+    const response=await post('/school',JSON.stringify({action:'export'}))
+    const blob=await response.blob()
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='学校配置包-'+(schoolInfo.name||'未命名学校')+'.zip'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    message('学校配置包已导出。')
+  }catch(e){message(e.message)}
+}
+$('importSchool').onclick=()=>$('schoolBundleFile').click()
+$('schoolBundleFile').onchange=async()=>{
+  const f=$('schoolBundleFile').files[0]
+  $('schoolBundleFile').value=''
+  if(!f)return
+  if(!/\.zip$/i.test(f.name))return message('请选择 .zip 学校配置包。')
+  if(f.size>100*1024*1024)return message('配置包超过 100 MB。')
+  if(!window.confirm('导入会覆盖当前学校名称、抬头别名、税号、报销规则、指南、目录和模板。继续？'))return
+  message('正在导入学校配置包…')
+  try{
+    const result=await api('/school',{action:'import',bundle:await readFile(f)})
+    schoolInfo.name=result.name
+    schoolInfo.buyerAliases=result.buyerAliases||[]
+    schoolInfo.guideUrl=result.guideUrl||''
+    schoolInfo.guide=!!result.guide
+    schoolInfo.hasDefaultGuide=result.hasDefaultGuide!==false
+    schoolInfo.template=!!result.template
+    schoolInfo.guideToc=result.guideToc||null
+    schoolInfo.rules=result.rules
+    standard=result.buyer||''
+    schoolRules=schoolInfo.rules
+    draftRequiredDocs=structuredClone(schoolRules.requiredDocs||{})
+    $('expected').value=standard
+    openGuide.reset()
+    updateSchoolTexts()
+    $('schoolNameInput').value=result.name
+    $('saveSchool').hidden=true
+    refreshAgentPrompt()
+    const missingNote=result.missing?.length
+      ?'学校配置包已导入，可正常使用。以下可选信息暂缺（不影响运行，后续可随时补充）：'+result.missing.join('；')+'。'
+      :'学校配置包已导入，全部配置与文件已就绪。'
+    message(missingNote)
+    updateDB()
+  }catch(e){message(e.message)}
+}
+for(const key of headerFields){
+  $(key).oninput=e=>{
+    active[key]=key.endsWith('Name')?e.target.value.trim():e.target.value.trim().toUpperCase()
+    active.checked=active.confirmed=false
+    check()
+  }
+  $(key).onchange=()=>{
+    $(key).value=active[key]
+    if(key!=='buyerId')saveEntry(active)
+  }
+}
+$('total').onchange=()=>saveEntry(active)
+function drawReasons(b){
+  const missing=missingDocs(b)
+  renderGuide($('guideTips'),b.guide,false)
+  $('workBtn').disabled=!noOK(b.invoiceNo)||!!dbPending||!dbReady||!!b.entryConflict
+  $('workSummary').textContent=(b.work.state||states[0])+' · '+kindsOf(b).join('、')
+  $('missing').textContent=!noOK(b.invoiceNo)?'请先补录票号，再登记分类与附件。':missing.length?'待补或核对　'+missing.join('、'):'附件已勾齐，请核实内容。'
+  $('rows').querySelectorAll('.kind').forEach((el,i)=>{
+    const row=b.rows[i]
+    const learned=row.rememberedKind&&!b.work.kinds?.[row.slot]
+    el.textContent=kindOf(row,b.work)+(learned?' · 已套用分类':'')+(isMaterial(b,row)?' · 进材料单':' · 非普通材料（导出将保留，请核对）')
+    el.classList.toggle('red',!isMaterial(b,row)||b.redFields.has('kind'))
+    el.classList.toggle('bold',!isMaterial(b,row))
+  })
+  const reasons=b.red||[]
+  $('redAlert').hidden=!reasons.length
+  $('redHeading').textContent=(b.checked?'已复核，保留警告':'需要复核')+' · '+reasons.length+' 项标红原因'
+  $('reasons').replaceChildren(...reasons.map(reason=>{
+    const li=document.createElement('li');guideReference(li,reason);return li
+  }))
+  for(const field of [...headerFields,'total'])$(field).classList.toggle('flagged',b.redFields.has(field))
+  $('rows').querySelectorAll('[aria-label="材料名称"]').forEach(input=>{
+    input.classList.toggle('flagged',b.redFields.has('chemical'))
+  })
+  $('riskCount').textContent=reasons.length?reasons.length+' 项标红':''
+  $('mobileTips').classList.toggle('red',!!reasons.length)
+  $('mobileTips').textContent=reasons.length?reasons.length+' 项标红':'核对提示'
+  $('rowCount').textContent=b.rows.length+' 项'
+  if(b.entryConflict){
+    $('confirm').disabled=true
+    $('confirm').dataset.conflict='1'
+    $('status').textContent=b.entryConflict
+    $('status').className='warn'
+  }else if($('confirm').dataset.conflict){
+    delete $('confirm').dataset.conflict
+    queueMicrotask(()=>{if(active===b)check()})
+  }
+  $('confirm').textContent=b.entryConflict?'请核对冲突':b.confirmed?'已核对 · 继续':reasons.length?'确认警告并继续':'确认并继续'
+}
+function visible(b){
+  return !($('filter').checked&&b.confirmed)&&!($('redFilter').checked&&!b.red?.length)
+}
+const listButtons=new WeakMap()
+function queue(){
+  const ready=bills.filter(b=>b.ready)
+  reviewInvoices(ready,records,standard,{start:$('startDay').value,end:$('endDay').value,defaults:batchDefaults()})
+  const skip=exclusions(ready), included=ready.filter(b=>!skip.has(b))
+  if(active){
+    drawReasons(active)
+    $('nearby').textContent=active.nearby
+    const reason=skip.get(active)
+    if(reason)$('workSummary').textContent+=' · 不导出（'+reason+'）'
+  }
+  $('redCount').textContent=bills.filter(b=>b.red?.length).length
+  const pending=bills.filter(b=>b.ready&&!b.confirmed).length
+
+  const count=included.reduce((s,b)=>s+exportableRows(b).length,0)
+  const nonMatCount=included.reduce((s,b)=>s+nonMaterialRows(b).length,0)
+  $('count').textContent=bills.length
+  $('pendingCount').textContent=pending
+  $('checkedCount').textContent='已核对 '+(ready.length-pending)+' / '+bills.length
+  $('progress').max=bills.length||1
+  $('progress').value=ready.length-pending
+  $('summary').textContent='拟导出 '+count+' 项'+(nonMatCount?'（含'+nonMatCount+'项非普通）':'')
+  $('export').disabled=!ready.length||busyImport()||exporting||!dbReady||!!dbPending
+  $('export').textContent=exporting?'正在生成…':'体检与导出'
+  if(busyImport())importProgress()
+  $('sum').textContent='¥ '+yuan(included.reduce((a,b)=>a+exportableSum(b),0))
+  $('all').setAttribute('aria-pressed',!$('filter').checked&&!$('redFilter').checked)
+  $('previousBill').disabled=!neighbor(-1)
+  $('nextBill').disabled=!neighbor(1)
+  const list=$('list'), nodes=[]
+  for(const b of ready){
+    if(!visible(b))continue
+    const signature=JSON.stringify([b===active,b.checked,b.confirmed,b.total,b.issueDate,b.sellerName,
+      billItems(b)[0]?.name,billItems(b).length,b.flagSignature,b.guide.dueSoon,skip.get(b)])
+    const cached=listButtons.get(b)
+    if(cached?.signature===signature){nodes.push(cached.btn);continue}
+    const btn=document.createElement('button')
+    btn._qlBill=b
+    listButtons.set(b,{btn,signature})
+    btn.classList.toggle('selected',b===active)
+    btn.setAttribute('aria-current',b===active)
+    btn.disabled=!b.ready
+    btn.onclick=()=>show(b)
+    btn.title=fileLabel(b)
+    const items=b.ready?billItems(b):[]
+    const name=items[0]?.name||b.sellerName||b.file.name
+    function line(tag,value,cls=''){
+      const el=document.createElement(tag)
+      el.textContent=value
+      el.className=cls
+      btn.append(el)
+    }
+    line('b',name+(items.length>1?' 等'+items.length+'项':''))
+    line('strong',b.ready&&b.total?'¥ '+yuan(signedFen(b.total)):'—')
+    line('small',b.ready?b.issueDate||'日期待补':'等待读取')
+    if(b.red?.length){
+      btn.classList.add('flagged')
+      btn.title+='\n'+b.red.join('\n')
+      const reason=b.red[0]
+      const brief=reason.startsWith('重复票号')?'历史重复票号':reason.startsWith('本批')?'本批重复':
+        reason.startsWith('同一销售方同日超额')?'同日超起点':reason.startsWith('发票项目含')?'化学或化工':
+        reason.startsWith('单张')?'单票超起点':reason.includes('购买方名称')?'抬头异常':reason.includes('购买方')?'税号异常':reason.split('，')[0]
+      line('small',(b.checked?'已核 · ':'')+brief,'red')
+    }else if(b.ready){
+      const note=skip.get(b)||(!b.confirmed?'待复核':b.guide.dueSoon?'临期':'已核对')
+      line('small',note,!b.confirmed||b.guide.dueSoon?'warn':'good')
+    }
+    nodes.push(btn)
+  }
+  if(!nodes.length)list.textContent=bills.length?'当前筛选下没有发票':busyImport()?'正在读取发票…':'暂无发票'
+  else{
+    // Keep untouched rows in the DOM and retain the current scroll position.
+    if(list.firstChild?.nodeType===Node.TEXT_NODE)list.replaceChildren()
+    for(let i=0;i<nodes.length;i++){
+      const old=list.childNodes[i]
+      if(!old)list.append(nodes[i])
+      else if(old!==nodes[i])old.replaceWith(nodes[i])
+    }
+    while(list.childNodes.length>nodes.length)list.lastChild.remove()
+  }
+  if($('auditDialog').open)drawAudit()
+}
+async function preview(){
+  const token=++generation,b=active
+  $('prev').hidden=$('next').hidden=b.pages<=1
+  $('page').textContent=(page+1)+' / '+b.pages
+  $('prev').disabled=!page;$('next').disabled=page+1>=b.pages
+  $('preview').textContent='正在载入原票…'
+  $('preview').classList.remove('zoomed')
+  $('zoom').textContent='放大原票'
+  $('zoom').hidden=$('page').hidden=!!b.noFile
+  if(b.noFile){
+    $('preview').replaceChildren($('noPaper').content.cloneNode(true))
+    $('pickReference').onclick=()=>$('reference').click()
+    return
+  }
+  try{
+    const blob=await (await post('/preview?'+(b.sourcePage?b.sourcePage-1:page),b.file)).blob()
+    if(token!==generation)return
+    if(previewURL)URL.revokeObjectURL(previewURL)
+    const img=new Image()
+    img.src=previewURL=URL.createObjectURL(blob)
+    img.alt='发票原件，第 '+(b.sourcePage||page+1)+' 页'
+    $('preview').replaceChildren(img)
+    $('preview').scrollTop=0
+    $('preview').scrollLeft=0
+  }catch(e){if(token===generation)$('preview').textContent='无法预览，请在本机打开原件后手工填写。'}
+}
+function check(){
+  const b=active
+  b.work=records.find(r=>r.invoiceNo===b.invoiceNo)?.work||{}
+  let valid=true,amount=0,rounding=false
+  b.rows.forEach((r,i)=>{
+    const tr=$('rows').children[i],unit=price(r)
+    tr.children[5].textContent=unit
+    amount+=cents(r.amount)
+    if(unit!=='—'&&Math.round(Number(unit)*Number(r.qty)*100)!==cents(r.amount))rounding=true
+    for(const [j,ok] of [r.name.trim(),true,true,!isMaterial(b,r)||/^\d{1,10}(\.\d{1,8})?$/.test(r.qty)&&Number(r.qty)>0,cents(r.amount)].entries()){
+      tr.children[j].firstChild.classList.toggle('bad',!ok)
+      if(!ok)valid=false
+    }
+  })
+  const nonMatAmt=nonMaterialRows(b).reduce((s,r)=>s+cents(r.amount),0)
+  $('subtotal').textContent='明细 ¥ '+yuan(amount)+(nonMatAmt?' · 含非普通材料 ¥ '+yuan(nonMatAmt)+'（导出保留，请核对）':' · 普通材料 ¥ '+yuan(materialSum(b)))
+  $('subtotal').classList.toggle('batchWarnCell',nonMatAmt>0)
+  const difference=cents(b.total)-feeTotal(b)-amount
+  const removed=(b.deleted||[]).reduce((s,d)=>s+cents(d.row.amount),0)
+  const partial=valid&&difference>0&&difference===removed
+  $('undo').hidden=!b.deleted?.length
+  $('omitted').hidden=!partial
+  $('omitText').textContent='不导出已删的 '+yuan(removed)+' 元，仅保留 '+yuan(amount)+' 元'
+  if(!partial)b.excluded=''
+  $('partial').checked=!!b.excluded
+  const match=cents(b.total)>0&&(difference===0||partial&&!!b.excluded)
+  $('total').classList.toggle('bad',!match)
+  $('status').className=match&&valid?'':'warn'
+  $('status').textContent=!valid?'请填写材料名称、正数数量和行总价。单位与型号可留空。':!match?
+    (partial?'如仅需保留部分材料，请勾选上方选项，或撤销删行。':'明细与票面合计相差 '+yuan(Math.abs(difference))+' 元，请核对行总价、折扣或撤销删行。'):
+    (b.excluded?'仅导出所保留的明细。':b.confirmed?'已通过金额校验。':'金额相符，请核对材料信息并确认。')+(rounding?' 单价保留六位后仍有尾差，以原票行总价为准。':'')
+  $('confirm').disabled=(!valid||!match)&&!isCredit(b)
+  if((b.scanned||b.manual)&&!noOK(b.invoiceNo)){
+    $('confirm').disabled=true
+    $('status').className='warn'
+    $('status').textContent='请先核对并填写 8 至 20 位发票号码，以便查重。'
+  }
+  if(isCredit(b))$('status').textContent='红字或已红冲发票仅作核对，不进入材料单。'
+  if(feeOnly(b)&&match)$('status').textContent='本票只有配送费，不生成材料明细。'
+  queue()
+}
+function edited(redraw=false){
+  active.confirmed=false;active.checked=false;active.excluded=''
+  if(redraw)draw();else check()
+}
+function draw(){
+  const b=active
+  $('scanNote').hidden=!(b.manual||b.scanned)
+  $('scanNote').querySelector('span').textContent=b.manual?
+    (b.noFile?'手动录入 · 可在原票区选择图片对照':'手动录入 · 请对照原票填写空缺项'):
+    (b.qrRead?'已读取二维码 · 请核对票号、明细及金额':'离线图片识别 · 请核对票号、明细及金额')
+  for(const key of headerFields)$(key).value=b[key]||''
+  $('fees').hidden=!b.fees?.length
+  $('fees').textContent='配送服务费 ¥ '+yuan(feeTotal(b))+' 已排除，仅用于核对票面合计。'
+  $('rows').replaceChildren()
+  b.rows.forEach((r,i)=>{
+    const tr=document.createElement('article')
+    for(const k of ['name','model','unit','qty','amount']){
+      const multiline=k==='name'||k==='model'
+      const input=document.createElement(multiline?'textarea':'input')
+      if(multiline)input.rows=Math.min(3,Math.max(1,Math.ceil(r[k].length/13)))
+      input.value=r[k]
+      input.setAttribute('aria-label',['材料名称','规格型号','单位','数量','行总价'][tr.children.length])
+      if(k==='model'||k==='unit')input.placeholder='可留空'
+      if(k==='qty'||k==='amount')input.inputMode='decimal'
+      input.oninput=()=>{r[k]=input.value;edited()}
+      if(b.manual)input.onchange=()=>saveEntry(b)
+      const cell=document.createElement('div')
+      tr.append(cell)
+      cell.dataset.label=input.getAttribute('aria-label')+(k==='amount'?'（含税）':'')
+      cell.append(input)
+      if(k==='name'&&r.productName){
+        const hint=document.createElement('small')
+        hint.setAttribute('role','status')
+        hint.textContent=r.rememberedName===r.name?'已套用记忆名称':''
+        cell.append(hint)
+        const source=document.createElement('div'),restore=document.createElement('button')
+        source.className='sourceName'
+        const original=document.createElement('span')
+        original.textContent=original.title=r.productName
+        source.append(original)
+        source.hidden=r.name===r.productName
+        input.oninput=()=>{
+          r.name=input.value
+          hint.textContent=''
+          source.hidden=r.name===r.productName
+          edited()
+        }
+        input.onchange=()=>{rememberName(b,r,hint);input.value=r.name}
+        restore.textContent='使用原名'
+        restore.onclick=()=>{
+          input.value=r.name=r.productName
+          source.hidden=true
+          rememberName(b,r,hint)
+          edited()
+        }
+        source.append(restore);cell.append(source)
+      }
+    }
+    const result=document.createElement('output')
+    result.dataset.label='含税单价'
+    result.setAttribute('aria-label','含税单价')
+    tr.append(result)
+    const del=document.createElement('button')
+    del.textContent='删除';del.className='warn'
+    del.title=b.rows.length===1?'移除本张发票':'删除本行，可撤销'
+    del.onclick=()=>{
+      if(b.rows.length===1){$('remove').click();return}
+      b.deleted??=[]
+      b.deleted.push({row:b.rows.splice(i,1)[0],index:i})
+      edited(true)
+      if(b.manual)saveEntry(b)
+    }
+    const badge=document.createElement('span')
+    badge.className='kind'
+    const footer=document.createElement('footer')
+    footer.append(badge,del)
+    tr.append(footer)
+    $('rows').append(tr)
+  })
+  $('total').value=b.total
+  $('alert').hidden=!b.warnings.length||feeOnly(b)&&b.confirmed
+  $('alert').textContent=(b.checked?'已复核 · 原识别提示　':'原票识别提示　')+b.warnings.join('。')
+  check()
+}
+function show(b){
+  if(b&&!b.ready)return
+  active=b;page=0;generation++
+  toggleMenu(false)
+  $('fields').scrollTop=$('tipsContent').scrollTop=0
+  $('empty').hidden=!!b;$('detail').hidden=!b
+  if(!b){queue();return}
+  $('title').textContent=b.file.name+pageLabel(b)
+  $('title').title=fileLabel(b)
+  preview();draw()
+  $('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
+}
+let manualCount=0
+function blankEntry(){
+  return {manual:true,ready:true,rows:[{...empty(),slot:'0'}],fees:[],total:'',confirmed:false,
+    warnings:[],pages:1,numbers:[],invoiceNo:'',issueDate:'',sellerId:'',buyerId:'',buyerName:'',sellerName:''}
+}
+$('manualBtn').onclick=$('startManual').onclick=()=>{
+  message()
+  const b={...blankEntry(),noFile:true,file:{name:'手动录入 · '+(++manualCount)}}
+  bills.push(b)
+  $('filter').checked=$('redFilter').checked=false
+  $('editTab').click()
+  show(b)
+  $('invoiceNo').focus({preventScroll:true})
+}
+$('reference').onchange=async e=>{
+  const b=active,file=e.target.files[0]
+  e.target.value=''
+  if(!b?.noFile||!file)return
+  try{
+    const info=await (await post('/reference',file)).json()
+    Object.assign(b,info,{file,noFile:false,checked:false,confirmed:false})
+    if(active===b)show(b)
+    else queue()
+  }catch(err){message(err.message+'。仍可直接填写。')}
+}
+$('fixFields').onclick=()=>{
+  const target=!noOK(active.invoiceNo)?$('invoiceNo'):
+    document.querySelector('#rows .bad,.metadata .flagged,#total.bad')||$('invoiceNo')
+  target.focus()
+  target.scrollIntoView({block:'nearest'})
+}
+/* IMPORT_QUEUE */
+const attachments=[]
+const pageLabel=b=>b.sourcePage?' · 第 '+b.sourcePage+' / '+b.sourcePages+' 页':''
+const fileLabel=b=>pathOf(b.file)+pageLabel(b)
+function showAttachments(){
+  const count=attachments.length
+  for(const id of ['extraBtn','extraEmpty']){
+    $(id).hidden=!count
+    $(id).textContent='附件与未识别页 · '+count
+  }
+  if(!$('extraDialog').open)return
+  const frag=document.createDocumentFragment()
+  attachments.forEach((item,idx)=>{
+    const line=document.createElement('div')
+    line.className='bar'
+    line.dataset.extraIndex=String(idx)
+    const label=document.createElement('span')
+    label.textContent=fileLabel(item)
+    label.title=pathOf(item.file)
+    const note=document.createElement('small')
+    note.textContent=item.attachment
+    const view=document.createElement('button')
+    view.textContent='预览'
+    view.title='快速预览（按空格键）'
+    view.onclick=()=>quickLook.openAttachment(idx)
+    const convert=document.createElement('button')
+    convert.textContent='转为发票补录'
+    convert.dataset.qlIgnore='1'
+    convert.onclick=()=>{
+      attachments.splice(attachments.indexOf(item),1)
+      $('extraDialog').close()
+      showAttachments()
+      const bill={...blankEntry(),file:item.file,digest:item.digest,sourcePage:item.sourcePage,sourcePages:item.sourcePages}
+      bills.push(bill)
+      $('filter').checked=$('redFilter').checked=false
+      show(bill)
+    }
+    line.append(label,note,view,convert)
+    frag.append(line)
+  })
+  $('extraList').replaceChildren(frag)
+}
+$('extraBtn').onclick=$('extraEmpty').onclick=()=>{
+  toggleMenu(false)
+  $('extraDialog').showModal()
+  showAttachments()
+  $('extraList').querySelector('button')?.focus({preventScroll:true})
+}
+$('closeExtras').onclick=()=>$('extraDialog').close()
+
+$('confirm').onclick=()=>{
+  if(active.manual)saveEntry(active)
+  active.checked=active.confirmed=true
+  const i=bills.indexOf(active), order=[...bills.slice(i+1),...bills.slice(0,i)]
+  const next=order.find(b=>b.ready&&visible(b)&&!b.confirmed)||bills.slice(i+1).find(b=>b.ready&&visible(b))
+  if(next)return show(next)
+  const pending=bills.some(b=>b.ready&&!b.confirmed)
+  $('filter').checked=$('redFilter').checked=false
+  draw()
+  $('status').textContent=working?'已确认，其他发票正在识别。':pending?'已到筛选末尾，已显示全部。还有发票待复核。':'核对完成，请查看报销体检。'
+}
+function neighbor(step){
+  for(let i=bills.indexOf(active)+step;i>=0&&i<bills.length;i+=step){
+    if(bills[i].ready&&visible(bills[i]))return bills[i]
+  }
+}
+$('previousBill').onclick=()=>show(neighbor(-1))
+$('nextBill').onclick=()=>show(neighbor(1))
+function applyFilter(id){
+  for(const key of ['filter','redFilter'])if(key!==id)$(key).checked=false
+  const match=bills.find(b=>b.ready&&visible(b))
+  if(!match){
+    $('filter').checked=$('redFilter').checked=false
+    message('当前筛选下没有已读取的发票，已显示全部。')
+    return queue()
+  }
+  message()
+  if(active&&visible(active)){
+    queue()
+    $('list').querySelector('.selected')?.scrollIntoView({block:'nearest'})
+  }else show(match)
+}
+$('all').onclick=()=>applyFilter('')
+$('redFilter').onchange=$('filter').onchange=e=>applyFilter(e.target.id)
+function toggleMenu(open){
+  document.body.classList.toggle('withList',open)
+  $('menu').setAttribute('aria-expanded',open)
+}
+$('menu').onclick=()=>toggleMenu(!document.body.classList.contains('withList'))
+$('shade').onclick=()=>toggleMenu(false)
+$('viewTab').onclick=()=>$('detail').classList.add('viewing')
+$('editTab').onclick=()=>$('detail').classList.remove('viewing')
+$('settingsBtn').onclick=()=>{
+  updateSchoolTexts()
+  $('settingsNote').textContent=''
+  $('settingsDialog').showModal()
+  $('settingsDialog').querySelector('.pane').scrollTop=0
+}
+$('doneSettings').onclick=()=>$('settingsDialog').close()
+$('settingsDialog').onclose=()=>{
+  $('settingsNote').textContent=''
+  queue()
+}
+$('expandTips').onclick=$('mobileTips').onclick=()=>{
+  $('tipsDialog').append($('tipsContent'))
+  $('tipsDialog').showModal()
+  $('tipsContent').scrollTop=0
+}
+$('closeTips').onclick=()=>$('tipsDialog').close()
+$('tipsDialog').onclose=()=>$('tipsBox').append($('tipsContent'))
+$('message').querySelector('button').onclick=()=>message()
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return
+  if(e.key==='Escape')toggleMenu(false)
+  if(!active||e.repeat||document.body.dataset.screen!=='materials')return
+  const id=e.ctrlKey&&e.key==='Enter'?'confirm':e.altKey&&e.key==='ArrowLeft'?'previousBill':e.altKey&&e.key==='ArrowRight'?'nextBill':''
+  if(id){e.preventDefault();$(id).click()}
+})
+$('prev').onclick=()=>{page--;preview()}
+$('next').onclick=()=>{page++;preview()}
+$('zoom').onclick=()=>{
+  const img=$('preview').querySelector('img')
+  if(!img)return
+  const zoom=$('preview').classList.toggle('zoomed')
+  $('zoom').textContent=zoom?'显示整页':'放大原票'
+}
+$('add').onclick=$('start').onclick=()=>$('files').click()
+$('preview').onclick=e=>{if(e.target.tagName==='IMG')$('zoom').click()}
+$('startDir').onclick=$('addDir').onclick=()=>$('folder').click()
+
+$('partial').onchange=()=>{
+  active.excluded=$('partial').checked?yuan(active.deleted.reduce((s,d)=>s+cents(d.row.amount),0)):''
+  active.confirmed=active.checked=false;check()
+}
+$('undo').onclick=()=>{
+  const d=active.deleted.pop()
+  active.rows.splice(d.index,0,d.row);edited(true)
+  if(active.manual)saveEntry(active)
+}
+$('newRow').onclick=()=>{active.rows.push({...empty(),slot:'手工'+(active.rows.length+(active.deleted?.length||0))});edited(true);$('rows').lastChild.querySelector('textarea').focus()}
+$('total').oninput=e=>{active.total=e.target.value;edited()}
+$('remove').onclick=()=>{
+  if(!window.confirm('从本批移除整张发票？原文件和票号库录入记录会保留。'))return
+  bills.splice(bills.indexOf(active),1)
+  const match=bills.find(b=>b.ready&&visible(b))
+  if(!match)$('filter').checked=$('redFilter').checked=false
+  show(bills.find(b=>b.ready&&visible(b)&&!b.confirmed)||match||bills.find(b=>b.ready)||null)
+  updateDB()
+}
+$('choose').onclick=()=>$('template').click()
+$('template').onchange=()=>{const f=$('template').files[0];$('choose').textContent=templateLabel();$('reset').hidden=!f}
+$('reset').onclick=()=>{$('template').value='';$('template').onchange()}
+/* GUIDE_READER */
+/* WORKFLOW_UI */
+/* PORTAL */
+/* EXCEL_LINK */
+/* QUICKLOOK */
+/* ONBOARDING */
+$('download').onclick=async()=>{
+  const {included,block}=auditPlan()
+  if(block)return drawAudit()
+  message()
+  const dates=[$('dateIn').value,$('dateOut').value]
+  if(!dates[0]||!dates[1]||dates[1]<dates[0])return message('请填写日期，出库日不能早于入库日。')
+  exporting=true;queue()
+  try{
+    const f=$('template').files[0]
+    const template=f?await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(f)
+    }):null
+    const body=JSON.stringify({project:$('project').value,dates,template,includeAll:true,bills:included.map(({invoiceNo,rows,work,total,confirmed,fees,excluded,deleted,credit})=>({invoiceNo,credit,rows:rows.map(r=>{const kind=kindOf(r,work);return {...r,qty:r.qty||(kind!==defaultKind?'1':''),kind}}),total,confirmed,fees,excluded,deletedAmounts:excluded?deleted.map(d=>d.row.amount).filter(cents):[]}))})
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(await (await post('/word',body)).blob())
+    link.download='材料出入库单-'+dates[0]+'.docx';link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    $('auditDialog').close()
+    $('status').textContent='已生成 Word，请在浏览器下载列表中查看。'
+  }catch(e){$('auditDialog').close();message(e.message||'请检查所选模板。')}
+  finally{exporting=false;queue()}
+}
+window.onbeforeunload=e=>{if(bills.length||busyImport()){e.preventDefault();e.returnValue=''}}
+updateDB()
+</script>
+</body>
+</html>
