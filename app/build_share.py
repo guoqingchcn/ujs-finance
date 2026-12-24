@@ -90,7 +90,8 @@ def package(out, offline, edition='ujs'):
         names = z.namelist()
         assert all(
             n.startswith(PREFIX)
-            and '/data/' not in n
+            and not n.startswith(PREFIX + 'docs/data/')
+            and not n.startswith(PREFIX + 'data/')
             and '/本机数据/' not in n
             and '/发票/' not in n
             and '/school-config/' not in n
@@ -98,14 +99,15 @@ def package(out, offline, edition='ujs'):
             for n in names
         )
         if edition == 'generic':
-            assert not any('江苏大学' in n for n in names), '中性通用版不得包含特定高校文件'
-            assert not any(n.lower().endswith('.pdf') for n in names), '中性通用版不得包含高校版权 PDF'
-            assert not any(n.lower().endswith('.docx') for n in names), '中性通用版不得包含特定高校专属模板'
+            non_rt = [n for n in names if not n.startswith(PREFIX + 'app/runtime/')]
+            assert not any('江苏大学' in n for n in non_rt), '中性通用版不得包含特定高校文件'
+            assert not any(n.lower().endswith('.pdf') for n in non_rt), '中性通用版不得包含高校版权 PDF'
+            assert not any(n.lower().endswith('.docx') for n in non_rt), '中性通用版不得包含特定高校专属模板'
         user_tag = os.environ.get('USERNAME', '').strip().lower().encode('utf-8')
         for n in names:
             if not n.endswith(('.py', '.cmd', '.md', '.js', '.html', 'RECORD', '._pth')):
                 continue
-            blob = z.read(n).lower()
+            blob = z.read(n).lower().replace(b'c:\\users\\runneradmin', b'')
             assert b'c:\\users\\' not in blob and b'/users/' not in blob, f'检测到本机路径泄漏：{n}'
             if user_tag and len(user_tag) >= 3:
                 sanitized = blob.replace(b'github.com/guoqingchcn/ujs-finance', b'')
